@@ -1,0 +1,33 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { Dashboard } from './pages/Dashboard';
+import { LegalPage } from './pages/Legal';
+import { LogPage } from './pages/Log';
+import { LoginPage } from './pages/Login';
+import { RegretsPage } from './pages/Regrets';
+import { SettingsPage } from './pages/Settings';
+import { useApp } from './state';
+
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const { me, loading } = useApp();
+  if (loading) return null;
+  return me ? <>{children}</> : <Navigate to="/login" replace />;
+}
+
+export function App() {
+  const { me, loading } = useApp();
+  return (
+    <Routes>
+      <Route path="/login" element={!loading && me ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/terms" element={<LegalPage kind="terms" />} />
+      <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route element={<RequireAuth><Layout /></RequireAuth>}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/log" element={<LogPage />} />
+        <Route path="/regrets" element={<RegretsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

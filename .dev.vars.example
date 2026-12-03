@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+# Leave keys empty to use fake prices and print login links to the console.
+DEV_MODE=true
+APP_URL=http://localhost:8787
+TIINGO_API_KEY=
+RESEND_API_KEY=

@@ -1,0 +1,230 @@
+import { Hono } from 'hono';
+import { ASSET_IDS, CATEGORIES, type AssetId, type Mix } from '../shared';
+import { CLIENT_EVENTS, countBucket, track } from './analytics';
+import {
+  cleanAttribution, consumeLoginToken, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
+} from './auth';
+import { addDays, isDay, today } from './dates';
+import { isDev, type Env } from './env';
+import { dashboard, listRegrets, RANGES } from './portfolio';
+import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
+
+type Vars = { userId: string };
+const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
+
+const EARLIEST_DAY = '2018-01-01';
+
+// Basic CSRF protection: state-changing requests must come from our own origin as JSON.
+app.use('*', async (c, next) => {
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+    const origin = c.req.header('Origin');
+    const host = new URL(c.req.url).host;
+    if (origin && new URL(origin).host !== host) return c.json({ error: 'Bad origin' }, 403);
+    if (c.req.method !== 'DELETE' && !c.req.header('Content-Type')?.includes('application/json'))
+      return c.json({ error: 'Expected JSON' }, 415);
+  }
+  await next();
+});
+
+// ---------- Auth ----------
+
+app.post('/auth/request', async (c) => {
+  const body = await c.req.json<{ email?: string; attribution?: unknown }>().catch(() => ({} as { email?: string; attribution?: unknown }));
+  const email = normalizeEmail(body.email ?? '');
+  if (!validEmail(email)) return c.json({ error: 'Enter a valid email address.' }, 400);
+  const recent = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM login_tokens WHERE email = ? AND expires_at > ?')
+    .bind(email, Date.now() + 10 * 60000).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= 3) return c.json({ error: 'Too many sign-in emails. Try again in a few minutes.' }, 429);
+  const token = await createLoginToken(c.env, email, cleanAttribution(body.attribution));
+  const base = isDev(c.env) ? new URL(c.req.url).origin : c.env.APP_URL;
+  const link = `${base}/api/auth/verify?token=${encodeURIComponent(token)}`;
+  try { await sendLoginEmail(c.env, email, link); }
+  catch (e) { console.error(e); return c.json({ error: "We couldn't send the email. Try again shortly." }, 502); }
+  return c.json({ ok: true, ...(isDev(c.env) && !c.env.RESEND_API_KEY ? { devLink: link } : {}) });
+});
+
+app.get('/auth/verify', async (c) => {
+  const token = c.req.query('token') ?? '';
+  const result = token ? await consumeLoginToken(c.env, token) : null;
+  if (!result) return c.redirect('/login?error=expired');
+  await startSession(c, result.userId);
+  if (result.isNew) {
+    const a = result.attribution;
+    c.executionCtx.waitUntil(track(c.env, result.userId, 'signup_completed',
+      { method: 'magic_link', ref_code: a.ref_code, utm_source: a.utm_source, utm_campaign: a.utm_campaign },
+      { plan: 'free', signup_month: today().slice(0, 7) }));
+  }
+  return c.redirect('/');
+});
+
+// Client-side analytics events, forwarded server-side so no third-party script or cookie is needed.
+app.post('/track', async (c) => {
+  const body = await c.req.json<{ event?: string; props?: Record<string, unknown>; anonId?: string }>().catch(() => ({} as never));
+  const event = String(body.event ?? '');
+  if (!CLIENT_EVENTS.has(event)) return c.json({ ok: false }, 400);
+  const userId = await currentUserId(c);
+  const anon = typeof body.anonId === 'string' && /^[a-z0-9-]{8,40}$/i.test(body.anonId) ? `anon-${body.anonId}` : null;
+  const id = userId ?? anon;
+  if (id) c.executionCtx.waitUntil(track(c.env, id, event, body.props));
+  return c.json({ ok: true });
+});
+
+app.post('/auth/logout', async (c) => { await endSession(c); return c.json({ ok: true }); });
+
+// Everything below needs a signed-in user.
+app.use('*', async (c, next) => {
+  const userId = await currentUserId(c);
+  if (!userId) return c.json({ error: 'Not signed in' }, 401);
+  c.set('userId', userId);
+  await next();
+});
+
+// ---------- Account ----------
+
+function parseMix(raw: unknown): Mix | null {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > ASSET_IDS.length) return null;
+  const seen = new Set<string>();
+  const mix: Mix = [];
+  for (const m of raw) {
+    if (!m || !ASSET_IDS.includes(m.asset) || seen.has(m.asset)) return null;
+    const pct = Number(m.pct);
+    if (!Number.isInteger(pct) || pct < 1 || pct > 100) return null;
+    seen.add(m.asset); mix.push({ asset: m.asset as AssetId, pct });
+  }
+  return mix.reduce((s, m) => s + m.pct, 0) === 100 ? mix : null;
+}
+
+app.get('/me', async (c) => {
+  const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan FROM users WHERE id = ?')
+    .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string }>();
+  if (!u) return c.json({ error: 'Not signed in' }, 401);
+  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan });
+});
+
+app.patch('/me', async (c) => {
+  const body = await c.req.json<{ usualMix?: unknown; theme?: string }>();
+  if (body.usualMix !== undefined) {
+    const mix = parseMix(body.usualMix);
+    if (!mix) return c.json({ error: 'The split must add up to 100%.' }, 400);
+    await c.env.DB.prepare('UPDATE users SET usual_mix = ? WHERE id = ?').bind(JSON.stringify(mix), c.get('userId')).run();
+  }
+  if (body.theme !== undefined) {
+    if (!['light', 'dark', 'system'].includes(body.theme)) return c.json({ error: 'Bad theme' }, 400);
+    await c.env.DB.prepare('UPDATE users SET theme = ? WHERE id = ?').bind(body.theme, c.get('userId')).run();
+  }
+  return c.json({ ok: true });
+});
+
+app.delete('/me', async (c) => {
+  await c.env.DB.prepare('DELETE FROM users WHERE id = ?').bind(c.get('userId')).run();
+  await endSession(c);
+  return c.json({ ok: true });
+});
+
+// ---------- Regrets ----------
+
+app.get('/dashboard', async (c) => {
+  const range = c.req.query('range') ?? '1Y';
+  if (!(range in RANGES)) return c.json({ error: 'Bad range' }, 400);
+  return c.json(await dashboard(c.env, c.get('userId'), range));
+});
+
+app.get('/regrets', async (c) => c.json(await listRegrets(c.env, c.get('userId'))));
+
+type RegretInput = { amountCents?: number; spentOn?: string; category?: string; note?: string; mix?: unknown; saveMix?: boolean };
+
+function validateRegret(b: RegretInput) {
+  const amount = Number(b.amountCents);
+  if (!Number.isInteger(amount) || amount < 1 || amount > 100_000_000) return { error: 'Enter an amount between $0.01 and $1,000,000.' };
+  const spentOn = b.spentOn ?? today();
+  if (!isDay(spentOn) || spentOn > today() || spentOn < EARLIEST_DAY) return { error: `Pick a date between Jan 1, 2018 and today.` };
+  const mix = parseMix(b.mix);
+  if (!mix) return { error: 'The split must add up to 100%.' };
+  return { amount, spentOn, mix };
+}
+
+// Price each slice of the split at that day's close.
+async function priceAllocations(env: Env, amount: number, spentOn: string, mix: Mix) {
+  let left = amount;
+  const out = [];
+  for (let i = 0; i < mix.length; i++) {
+    const m = mix[i];
+    const cents = i === mix.length - 1 ? left : Math.round((amount * m.pct) / 100);
+    left -= cents;
+    const p = await closeOnOrBefore(env, m.asset, spentOn);
+    if (!p) throw new Error(`No price data for ${m.asset} on ${spentOn}`);
+    out.push({ asset: m.asset, cents, priceDay: p.day, price: p.close, units: cents / 100 / p.close });
+  }
+  return out;
+}
+
+async function latestClose(env: Env, asset: AssetId) {
+  await ensureCoverage(env, asset, addDays(today(), -10), today());
+  return env.DB.prepare('SELECT close FROM prices WHERE asset = ? ORDER BY day DESC LIMIT 1').bind(asset).first<{ close: number }>();
+}
+
+app.post('/preview', async (c) => {
+  const v = validateRegret(await c.req.json<RegretInput>());
+  if ('error' in v) return c.json({ error: v.error }, 400);
+  try {
+    const allocs = await priceAllocations(c.env, v.amount, v.spentOn, v.mix);
+    let worth = 0;
+    for (const a of allocs) worth += a.units * ((await latestClose(c.env, a.asset))?.close ?? a.price) * 100;
+    return c.json({ worthCents: Math.round(worth) });
+  } catch (e) {
+    console.error(e);
+    return c.json({ error: "Prices aren't available for that date yet." }, 502);
+  }
+});
+
+app.post('/regrets', async (c) => {
+  const body = await c.req.json<RegretInput>();
+  const v = validateRegret(body);
+  if ('error' in v) return c.json({ error: v.error }, 400);
+  const category = CATEGORIES.includes(body.category as (typeof CATEGORIES)[number]) ? body.category! : 'Other';
+  const note = String(body.note ?? '').trim().slice(0, 120);
+  let allocs;
+  try { allocs = await priceAllocations(c.env, v.amount, v.spentOn, v.mix); }
+  catch (e) { console.error(e); return c.json({ error: "Prices aren't available for that date yet. Try again later." }, 502); }
+  const id = crypto.randomUUID();
+  const userId = c.get('userId');
+  const stmts = [
+    c.env.DB.prepare('INSERT INTO regrets (id, user_id, amount_cents, spent_on, category, note) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, userId, v.amount, v.spentOn, category, note),
+    ...allocs.map((a) => c.env.DB.prepare(
+      'INSERT INTO allocations (regret_id, asset, amount_cents, price_date, price, units) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(id, a.asset, a.cents, a.priceDay, a.price, a.units))
+  ];
+  if (body.saveMix) stmts.push(c.env.DB.prepare('UPDATE users SET usual_mix = ? WHERE id = ?').bind(JSON.stringify(v.mix), userId));
+  await c.env.DB.batch(stmts);
+  const n = (await c.env.DB.prepare('SELECT COUNT(*) AS n FROM regrets WHERE user_id = ?').bind(userId).first<{ n: number }>())?.n ?? 1;
+  c.executionCtx.waitUntil(track(c.env, userId, 'regret_logged', {
+    asset_tickers: v.mix.map((m) => m.asset), asset_count: v.mix.length,
+    category_id: category.toLowerCase().replace(/[^a-z]+/g, '_'), is_backdated: v.spentOn < today(),
+    is_first: n === 1, regret_count_bucket: countBucket(n)
+  }));
+  // Warm the cache up to today so the dashboard can value it right away.
+  await Promise.all(v.mix.map((m) => ensureCoverage(c.env, m.asset, v.spentOn, today()).catch(() => {})));
+  return c.json({ id }, 201);
+});
+
+app.delete('/regrets/:id', async (c) => {
+  const r = await c.env.DB.prepare('DELETE FROM regrets WHERE id = ? AND user_id = ?').bind(c.req.param('id'), c.get('userId')).run();
+  if (!r.meta.changes) return c.json({ error: 'Not found' }, 404);
+  c.executionCtx.waitUntil(track(c.env, c.get('userId'), 'regret_deleted'));
+  return c.json({ ok: true });
+});
+
+app.onError((err, c) => { console.error(err); return c.json({ error: 'Something went wrong.' }, 500); });
+
+export default {
+  fetch: app.fetch,
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(refreshAll(env));
+    // Clean up expired login tokens and sessions.
+    ctx.waitUntil(env.DB.batch([
+      env.DB.prepare('DELETE FROM login_tokens WHERE expires_at < ?').bind(Date.now()),
+      env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now())
+    ]));
+  }
+} satisfies ExportedHandler<Env>;
