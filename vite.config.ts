@@ -7,11 +7,11 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png', 'favicon.ico'],
       manifest: {
         name: 'RegretFolio',
         short_name: 'RegretFolio',
-        description: 'Log regret purchases and see what they would be worth if you had invested instead.',
+        description: 'See what your regrets are worth. Log regret purchases and see what they could be worth if you had invested instead.',
         theme_color: '#087F50',
         background_color: '#FFFFFF',
         display: 'standalone',

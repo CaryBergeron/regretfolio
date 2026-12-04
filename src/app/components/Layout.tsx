@@ -22,7 +22,7 @@ export function Layout() {
     <div className="shell">
       <header className="topbar">
         <div className="topbar-inner">
-          <Link to="/" className="brand"><Logo />RegretFolio</Link>
+          <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link>
           <nav className="topnav" aria-label="Main">
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/regrets">All regrets</NavLink>
@@ -54,7 +54,7 @@ export function PublicShell() {
   return (
     <div className="shell">
       <header className="topbar"><div className="topbar-inner">
-        <Link to="/" className="brand"><Logo />RegretFolio</Link><div className="spacer" style={{ flex: 1 }} /><ThemeToggle />
+        <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link><div className="spacer" style={{ flex: 1 }} /><ThemeToggle />
         <Link to="/login" className="btn btn-primary" style={{ height: 40 }}>Sign in</Link>
       </div></header>
       <main className="content"><Outlet /></main>
