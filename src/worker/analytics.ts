@@ -7,7 +7,7 @@ const ALLOWED: Record<string, string[]> = {
   signup_started: ['method'],
   signup_completed: ['method', 'ref_code', 'utm_source', 'utm_campaign'],
   regret_logged: ['asset_tickers', 'asset_count', 'category_id', 'is_backdated', 'is_first', 'regret_count_bucket'],
-  regret_edited: ['is_backdated'],
+  regret_edited: ['is_backdated', 'asset_tickers', 'asset_count'],
   regret_deleted: [],
   dashboard_viewed: ['regret_count_bucket', 'plan'],
   share_card_created: ['card_type'],

@@ -19,4 +19,5 @@ export const Close = ({ size = 20 }: P) => (<svg {...base(size)} strokeWidth={2.
 export const Back = ({ size = 20 }: P) => (<svg {...base(size)} strokeWidth={2.2}><path d="M15 6l-6 6 6 6" /></svg>);
 export const Chevron = ({ size = 14, open = false }: P & { open?: boolean }) => (<svg {...base(size)} strokeWidth={2.4} style={{ transform: open ? 'rotate(180deg)' : undefined }}><path d="M6 9l6 6 6-6" /></svg>);
 export const Flame = ({ size = 14 }: P) => (<svg {...base(size)} strokeWidth={2.4}><path d="M12 2c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-9z" /></svg>);
+export const Pencil = ({ size = 18 }: P) => (<svg {...base(size)}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>);
 export const Trash = ({ size = 18 }: P) => (<svg {...base(size)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>);

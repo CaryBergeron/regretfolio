@@ -310,6 +310,44 @@ app.post('/regrets', async (c) => {
   return c.json({ id }, 201);
 });
 
+// One regret with its split, for the edit form.
+app.get('/regrets/:id', async (c) => {
+  const r = await c.env.DB.prepare('SELECT id, amount_cents, spent_on, category, note, repeat, ends_on FROM regrets WHERE id = ? AND user_id = ?')
+    .bind(c.req.param('id'), c.get('userId')).first<{ id: string; amount_cents: number; spent_on: string; category: string; note: string; repeat: string | null; ends_on: string | null }>();
+  if (!r) return c.json({ error: 'Not found' }, 404);
+  const allocs = (await c.env.DB.prepare('SELECT asset, amount_cents FROM allocations WHERE regret_id = ? ORDER BY amount_cents DESC').bind(r.id).all<{ asset: AssetId; amount_cents: number }>()).results;
+  // Turn stored cents back into whole percentages that add up to 100.
+  const mix = allocs.map((a) => ({ asset: a.asset, pct: Math.round((a.amount_cents / r.amount_cents) * 100) }));
+  if (mix.length) mix[0].pct += 100 - mix.reduce((s, m) => s + m.pct, 0);
+  return c.json({ id: r.id, amountCents: r.amount_cents, spentOn: r.spent_on, category: r.category, note: r.note, repeat: r.repeat, endsOn: r.ends_on, mix: mix.filter((m) => m.pct > 0) });
+});
+
+// Edit a regret: replaces its details and split, re-priced on its date.
+app.put('/regrets/:id', async (c) => {
+  const id = c.req.param('id'), userId = c.get('userId');
+  const owned = await c.env.DB.prepare('SELECT id FROM regrets WHERE id = ? AND user_id = ?').bind(id, userId).first();
+  if (!owned) return c.json({ error: 'Not found' }, 404);
+  const body = await c.req.json<RegretInput>();
+  const v = validateRegret(body);
+  if ('error' in v) return c.json({ error: v.error }, 400);
+  const category = CATEGORIES.includes(body.category as (typeof CATEGORIES)[number]) ? body.category! : 'Other';
+  const note = String(body.note ?? '').trim().slice(0, 120);
+  let allocs;
+  try { allocs = await priceAllocations(c.env, v.amount, v.spentOn, v.mix); }
+  catch (e) { console.error(e); return c.json({ error: "Prices aren't available for that date yet. Try again later." }, 502); }
+  await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE regrets SET amount_cents = ?, spent_on = ?, category = ?, note = ?, repeat = ?, ends_on = ? WHERE id = ? AND user_id = ?')
+      .bind(v.amount, v.spentOn, category, note, v.repeat, v.endsOn, id, userId),
+    c.env.DB.prepare('DELETE FROM allocations WHERE regret_id = ?').bind(id),
+    ...allocs.map((a) => c.env.DB.prepare(
+      'INSERT INTO allocations (regret_id, asset, amount_cents, price_date, price, units) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(id, a.asset, a.cents, a.priceDay, a.price, a.units)),
+  ]);
+  c.executionCtx.waitUntil(track(c.env, userId, 'regret_edited', { asset_tickers: v.mix.map((m) => m.asset), asset_count: v.mix.length, is_backdated: v.spentOn < today() }));
+  await Promise.all(v.mix.map((m) => ensureCoverage(c.env, m.asset, v.spentOn, today()).catch(() => {})));
+  return c.json({ ok: true });
+});
+
 // Save a receipt image and return a public share link with its own preview image.
 app.post('/share', async (c) => {
   const body = await c.req.json<{ card?: string; og?: string; worthCents?: number }>().catch(() => ({} as never));

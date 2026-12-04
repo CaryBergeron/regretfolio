@@ -27,11 +27,15 @@ export function useLogRegret() {
   };
 }
 
+type EditRegret = { id: string; amountCents: number; spentOn: string; category: string; note: string; repeat: 'monthly' | null; endsOn: string | null; mix: Mix };
+
 export function LogPage() {
-  const { me } = useApp();
+  const { me, toast } = useApp();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const submit = useLogRegret();
+  const editId = params.get('edit');
+  const [loaded, setLoaded] = useState(!editId);
 
   const [amount, setAmount] = useState(params.get('amount') ?? '');
   const [category, setCategory] = useState<string>(params.get('category') ?? CATEGORIES[0]);
@@ -49,6 +53,17 @@ export function LogPage() {
   const [stillPaying, setStillPaying] = useState(true);
   const [endsOn, setEndsOn] = useState(todayLocal());
   useEffect(() => { setRepeat(category === 'Subscriptions'); }, [category]);
+
+  // Editing: load the regret and open the full form (split, date and note visible).
+  useEffect(() => {
+    if (!editId) return;
+    api<EditRegret>(`/regrets/${editId}`).then((r) => {
+      setAmount((r.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
+      setCategory(r.category); setNote(r.note); setDate(r.spentOn); setMix(r.mix);
+      setStillPaying(!r.endsOn); if (r.endsOn) setEndsOn(r.endsOn);
+      setMore(true); setLoaded(true);
+    }).catch(() => { toast('That regret is gone.'); navigate('/regrets', { replace: true }); });
+  }, [editId]);
   const monthly = repeat && category === 'Subscriptions';
   const repeatBody = monthly ? { repeat: 'monthly' as const, endsOn: stillPaying ? null : endsOn } : { repeat: null, endsOn: null };
 
@@ -86,7 +101,13 @@ export function LogPage() {
     if (!mixOk) return setError('The split must add up to 100%.');
     setBusy(true); setError(null);
     if (monthly && !stillPaying && endsOn < date) { setBusy(false); return setError('The cancel date must be after the start date.'); }
-    try { await submit({ amountCents: cents, spentOn: date, category, note, mix, saveMix: more && saveMix, ...repeatBody }); }
+    try {
+      if (editId) {
+        await api(`/regrets/${editId}`, { method: 'PUT', body: { amountCents: cents, spentOn: date, category, note, mix: mix.filter((m) => m.pct > 0), ...repeatBody } });
+        toast('Regret updated.');
+        navigate('/regrets', { replace: true, state: { refresh: Date.now() } });
+      } else await submit({ amountCents: cents, spentOn: date, category, note, mix, saveMix: more && saveMix, ...repeatBody });
+    }
     catch (err) { setError((err as Error).message); setBusy(false); }
   };
 
@@ -97,7 +118,7 @@ export function LogPage() {
     <form className="sheet" onSubmit={onSubmit}>
       <div className="sheet-head">
         <button type="button" className="icon-btn" aria-label="Close" onClick={() => navigate(-1)}><Close /></button>
-        <h1 style={{ fontSize: 16, fontWeight: 700 }}>Log a regret</h1>
+        <h1 style={{ fontSize: 16, fontWeight: 700 }}>{editId ? 'Edit regret' : 'Log a regret'}</h1>
         <div style={{ width: 44 }} />
       </div>
 
@@ -213,9 +234,11 @@ export function LogPage() {
               );
             })}
             {total !== 100 && <div className="error" style={{ marginTop: 8 }}>Adds up to {total}%. Make it 100%.</div>}
-            <label className="check" style={{ marginTop: 4 }}>
-              <input type="checkbox" checked={saveMix} onChange={(e) => setSaveMix(e.target.checked)} />Make this my usual mix
-            </label>
+            {!editId && (
+              <label className="check" style={{ marginTop: 4 }}>
+                <input type="checkbox" checked={saveMix} onChange={(e) => setSaveMix(e.target.checked)} />Make this my usual mix
+              </label>
+            )}
           </div>
           {!monthly && backdated && cents && preview != null && (
             <div className="preview">
@@ -241,7 +264,7 @@ export function LogPage() {
       <div style={{ padding: '14px 20px 0' }}>
         {error && <div className="error" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Logging…' : cents ? (monthly ? `Log ${moneyShort(cents)}/mo subscription` : `Log ${moneyShort(cents)} regret`) : 'Log regret'}
+          {editId ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Logging…' : cents ? (monthly ? `Log ${moneyShort(cents)}/mo subscription` : `Log ${moneyShort(cents)} regret`) : 'Log regret'}
         </button>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 20px 20px' }}>
