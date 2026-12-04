@@ -7,7 +7,7 @@ import {
 import { adminStats, isAdminEmail } from './admin';
 import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
-import { dashboard, listRegrets, RANGES } from './portfolio';
+import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
 
 type Vars = { userId: string };
@@ -146,7 +146,7 @@ app.get('/dashboard', async (c) => {
 
 app.get('/regrets', async (c) => c.json(await listRegrets(c.env, c.get('userId'))));
 
-type RegretInput = { amountCents?: number; spentOn?: string; category?: string; note?: string; mix?: unknown; saveMix?: boolean };
+type RegretInput = { amountCents?: number; spentOn?: string; category?: string; note?: string; mix?: unknown; saveMix?: boolean; repeat?: string | null; endsOn?: string | null };
 
 function validateRegret(b: RegretInput) {
   const amount = Number(b.amountCents);
@@ -155,7 +155,10 @@ function validateRegret(b: RegretInput) {
   if (!isDay(spentOn) || spentOn > today() || spentOn < EARLIEST_DAY) return { error: `Pick a date between Jan 1, 2018 and today.` };
   const mix = parseMix(b.mix);
   if (!mix) return { error: 'The split must add up to 100%.' };
-  return { amount, spentOn, mix };
+  const repeat = b.repeat === 'monthly' ? 'monthly' as const : null;
+  const endsOn = repeat && b.endsOn ? b.endsOn : null;
+  if (endsOn && (!isDay(endsOn) || endsOn < spentOn || endsOn > today())) return { error: 'The cancel date must be between the start date and today.' };
+  return { amount, spentOn, mix, repeat, endsOn };
 }
 
 // Price each slice of the split at that day's close.
@@ -183,9 +186,19 @@ app.post('/preview', async (c) => {
   if ('error' in v) return c.json({ error: v.error }, 400);
   try {
     const allocs = await priceAllocations(c.env, v.amount, v.spentOn, v.mix);
+    if (v.repeat) {
+      // Every monthly payment buys at that month's close.
+      const assets = v.mix.map((m) => m.asset);
+      await Promise.all(assets.map((a) => ensureCoverage(c.env, a, addDays(v.spentOn, -10), today())));
+      const { latest, closeAt } = await priceLookup(c.env, assets, v.spentOn);
+      const regret = { id: 'p', amount_cents: v.amount, spent_on: v.spentOn, category: '', note: '', repeat: v.repeat, ends_on: v.endsOn };
+      const pays = expand([regret], allocs.map((a) => ({ regret_id: 'p', asset: a.asset, amount_cents: a.cents, units: a.units })), closeAt);
+      const worth = pays.reduce((s, p) => s + p.units * (latest(p.asset)?.close ?? 0) * 100, 0);
+      return c.json({ worthCents: Math.round(worth), spentCents: pays.reduce((s, p) => s + p.cents, 0) });
+    }
     let worth = 0;
     for (const a of allocs) worth += a.units * ((await latestClose(c.env, a.asset))?.close ?? a.price) * 100;
-    return c.json({ worthCents: Math.round(worth) });
+    return c.json({ worthCents: Math.round(worth), spentCents: v.amount });
   } catch (e) {
     console.error(e);
     return c.json({ error: "Prices aren't available for that date yet." }, 502);
@@ -204,8 +217,8 @@ app.post('/regrets', async (c) => {
   const id = crypto.randomUUID();
   const userId = c.get('userId');
   const stmts = [
-    c.env.DB.prepare('INSERT INTO regrets (id, user_id, amount_cents, spent_on, category, note) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(id, userId, v.amount, v.spentOn, category, note),
+    c.env.DB.prepare('INSERT INTO regrets (id, user_id, amount_cents, spent_on, category, note, repeat, ends_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, userId, v.amount, v.spentOn, category, note, v.repeat, v.endsOn),
     ...allocs.map((a) => c.env.DB.prepare(
       'INSERT INTO allocations (regret_id, asset, amount_cents, price_date, price, units) VALUES (?, ?, ?, ?, ?, ?)'
     ).bind(id, a.asset, a.cents, a.priceDay, a.price, a.units))

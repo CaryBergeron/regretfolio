@@ -19,7 +19,7 @@ function evenSplit(assets: AssetId[]): Mix {
 export function useLogRegret() {
   const { toast } = useApp();
   const navigate = useNavigate();
-  return async (input: { amountCents: number; spentOn: string; category: string; note: string; mix: Mix; saveMix: boolean }) => {
+  return async (input: { amountCents: number; spentOn: string; category: string; note: string; mix: Mix; saveMix: boolean; repeat?: 'monthly' | null; endsOn?: string | null }) => {
     // Assets slid down to 0% are simply left out.
     await api('/regrets', { method: 'POST', body: { ...input, mix: input.mix.filter((m) => m.pct > 0) } });
     toast(`Logged ${moneyShort(input.amountCents)}. The next one goes in the market.`);
@@ -43,6 +43,14 @@ export function LogPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
+  const [previewSpent, setPreviewSpent] = useState<number | null>(null);
+  // Subscriptions repeat monthly by default: every month since the start date is counted.
+  const [repeat, setRepeat] = useState(category === 'Subscriptions');
+  const [stillPaying, setStillPaying] = useState(true);
+  const [endsOn, setEndsOn] = useState(todayLocal());
+  useEffect(() => { setRepeat(category === 'Subscriptions'); }, [category]);
+  const monthly = repeat && category === 'Subscriptions';
+  const repeatBody = monthly ? { repeat: 'monthly' as const, endsOn: stillPaying ? null : endsOn } : { repeat: null, endsOn: null };
 
   const touch = typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const cents = parseDollars(amount);
@@ -52,14 +60,14 @@ export function LogPage() {
 
   // Show what a backdated purchase would be worth now.
   useEffect(() => {
-    setPreview(null);
+    setPreview(null); setPreviewSpent(null);
     if (!cents || !mixOk || !backdated) return;
     const t = window.setTimeout(() => {
-      api<{ worthCents: number }>('/preview', { method: 'POST', body: { amountCents: cents, spentOn: date, mix: mix.filter((m) => m.pct > 0) } })
-        .then((r) => setPreview(r.worthCents)).catch(() => {});
+      api<{ worthCents: number; spentCents: number }>('/preview', { method: 'POST', body: { amountCents: cents, spentOn: date, mix: mix.filter((m) => m.pct > 0), ...repeatBody } })
+        .then((r) => { setPreview(r.worthCents); setPreviewSpent(r.spentCents); }).catch(() => {});
     }, 400);
     return () => window.clearTimeout(t);
-  }, [cents, date, mixOk, backdated, JSON.stringify(mix)]);
+  }, [cents, date, mixOk, backdated, JSON.stringify(mix), JSON.stringify(repeatBody)]);
 
   const press = (k: string) => {
     setError(null);
@@ -77,7 +85,8 @@ export function LogPage() {
     if (!cents) return setError('Enter how much you spent.');
     if (!mixOk) return setError('The split must add up to 100%.');
     setBusy(true); setError(null);
-    try { await submit({ amountCents: cents, spentOn: date, category, note, mix, saveMix: more && saveMix }); }
+    if (monthly && !stillPaying && endsOn < date) { setBusy(false); return setError('The cancel date must be after the start date.'); }
+    try { await submit({ amountCents: cents, spentOn: date, category, note, mix, saveMix: more && saveMix, ...repeatBody }); }
     catch (err) { setError((err as Error).message); setBusy(false); }
   };
 
@@ -103,6 +112,44 @@ export function LogPage() {
           <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>
         ))}
       </div>
+
+      {category === 'Subscriptions' && (
+        <div className="subbox" style={{ margin: '14px 20px 0' }}>
+          <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />Charges me every month</label>
+          {monthly && (
+            <>
+              <div className="sub-row">
+                <div className="field" style={{ flex: 1 }}>
+                  <label htmlFor="sub-start">Started paying</label>
+                  <input id="sub-start" className="input" type="date" min="2018-01-01" max={todayLocal()} value={date}
+                    onChange={(e) => setDate(e.target.value || todayLocal())} />
+                </div>
+                {!stillPaying && (
+                  <div className="field" style={{ flex: 1 }}>
+                    <label htmlFor="sub-end">Cancelled on</label>
+                    <input id="sub-end" className="input" type="date" min={date} max={todayLocal()} value={endsOn}
+                      onChange={(e) => setEndsOn(e.target.value || todayLocal())} />
+                  </div>
+                )}
+              </div>
+              <label className="check"><input type="checkbox" checked={stillPaying} onChange={(e) => setStillPaying(e.target.checked)} />Still paying</label>
+              {cents && preview != null && previewSpent != null && (
+                <div className="preview" style={{ marginTop: 4 }}>
+                  <div className="muted" style={{ fontSize: 13 }}>
+                    {Math.max(1, Math.round(previewSpent / cents))} payments of {moneyShort(cents)} = {moneyShort(previewSpent)}. Invested each month instead, it'd be worth
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-.02em', marginTop: 2 }}>
+                    {money(preview)}{' '}
+                    <span style={{ fontSize: 14, fontWeight: 600 }} className={preview >= previewSpent ? 'up' : 'down'}>{pctText(pct(preview, previewSpent))}</span>
+                  </div>
+                  <Hypothetical style={{ fontSize: 11, marginTop: 4 }} />
+                </div>
+              )}
+              {!backdated && <div className="hint">Pick when you started paying to count every month since.</div>}
+            </>
+          )}
+        </div>
+      )}
 
       {!more && (
         <div className="mixbox" style={{ margin: '16px 20px 0' }}>
@@ -170,7 +217,7 @@ export function LogPage() {
               <input type="checkbox" checked={saveMix} onChange={(e) => setSaveMix(e.target.checked)} />Make this my usual mix
             </label>
           </div>
-          {backdated && cents && preview != null && (
+          {!monthly && backdated && cents && preview != null && (
             <div className="preview">
               <div className="muted" style={{ fontSize: 13 }}>If you'd bought on {shortDate(date)}, it'd be worth</div>
               <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-.02em', marginTop: 2 }}>
@@ -194,7 +241,7 @@ export function LogPage() {
       <div style={{ padding: '14px 20px 0' }}>
         {error && <div className="error" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Logging…' : cents ? `Log ${moneyShort(cents)} regret` : 'Log regret'}
+          {busy ? 'Logging…' : cents ? (monthly ? `Log ${moneyShort(cents)}/mo subscription` : `Log ${moneyShort(cents)} regret`) : 'Log regret'}
         </button>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 20px 20px' }}>

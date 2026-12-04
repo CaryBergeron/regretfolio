@@ -66,6 +66,11 @@ export type RegretRow = {
   note: string;
   worthCents: number;
   assets: AssetId[];
+  // Monthly regrets (subscriptions) repeat from spentOn until endsOn (null = still paying).
+  repeat: 'monthly' | null;
+  endsOn: string | null;
+  payments: number;
+  totalSpentCents: number;
 };
 
 export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean };

@@ -4,6 +4,7 @@
 import type { Env } from './env';
 import type { AdminStats } from '../shared';
 import { sha256 } from './auth';
+import { expand, priceLookup } from './portfolio';
 
 const list = (v?: string) => (v ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
 
@@ -45,11 +46,15 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     db.prepare(`SELECT category, COUNT(*) n, SUM(amount_cents) cents FROM regrets GROUP BY category ORDER BY n DESC`).all<{ category: string; n: number; cents: number }>(),
   ]);
 
-  // Site-wide hypothetical worth today: every allocation's units at the latest cached close.
-  const held = await db.prepare(`SELECT a.asset, SUM(a.units) units,
-      (SELECT close FROM prices p WHERE p.asset = a.asset ORDER BY day DESC LIMIT 1) close
-    FROM allocations a GROUP BY a.asset`).all<{ asset: string; units: number; close: number | null }>();
-  const worthCents = Math.round(held.results.reduce((s, h) => s + h.units * (h.close ?? 0) * 100, 0));
+  // Site-wide spent and hypothetical worth today, counting every monthly subscription payment.
+  const allRegrets = (await db.prepare('SELECT id, amount_cents, spent_on, category, note, repeat, ends_on FROM regrets').all<Parameters<typeof expand>[0][number]>()).results;
+  const allAllocs = (await db.prepare('SELECT regret_id, asset, amount_cents, units FROM allocations').all<Parameters<typeof expand>[1][number]>()).results;
+  const assets = [...new Set(allAllocs.map((a) => a.asset))];
+  const from = allRegrets.filter((r) => r.repeat === 'monthly').map((r) => r.spent_on).sort()[0] ?? '9999-12-31';
+  const { latest, closeAt } = await priceLookup(env, assets, from < '9999' ? from : new Date().toISOString().slice(0, 10));
+  const pays = expand(allRegrets, allAllocs, closeAt);
+  const spentCents = pays.reduce((s, p) => s + p.cents, 0);
+  const worthCents = Math.round(pays.reduce((s, p) => s + p.units * (latest(p.asset)?.close ?? 0) * 100, 0));
 
   // Fill in days with no signups so the chart has 30 even bars.
   const byDay = new Map(daily.results.map((d) => [d.day, d.n]));
@@ -61,7 +66,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
 
   return {
     users: { total: n(total), last24h: n(d1), last7d: n(d7), last30d: n(d30), activated: n(activated) },
-    regrets: { total: n(rTotal), totalCents: n(rTotal, 'cents'), worthCents, last7d: n(r7) },
+    regrets: { total: n(rTotal), totalCents: spentCents, worthCents, last7d: n(r7) },
     active: { last7d: n(active7), last30d: n(active30) },
     plans: { pro: n(pro), comped: n(comped) },
     signupsByDay: days,

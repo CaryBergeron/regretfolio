@@ -13,11 +13,11 @@ export function RegretList({ rows, onDelete }: { rows: RegretRow[]; onDelete?: (
         <div className="row" key={g.id}>
           <div className="grow">
             <div className="title">{g.note || g.category}</div>
-            <div className="sub">{shortDate(g.spentOn)} · {g.category} · {g.assets.join(', ')}</div>
+            <div className="sub">{g.repeat ? `Monthly since ${shortDate(g.spentOn)}${g.endsOn ? ` until ${shortDate(g.endsOn)}` : ''}` : shortDate(g.spentOn)} · {g.category} · {g.assets.join(', ')}</div>
           </div>
           <div className="right">
             <div className="big">{money(g.worthCents)}</div>
-            <div className="muted" style={{ fontSize: 13 }}>{moneyShort(g.amountCents)} spent</div>
+            <div className="muted" style={{ fontSize: 13 }}>{g.repeat ? `${moneyShort(g.amountCents)}/mo · ${moneyShort(g.totalSpentCents)} spent` : `${moneyShort(g.amountCents)} spent`}</div>
           </div>
           {onDelete && (
             <button className="icon-btn" aria-label={`Delete ${g.note || g.category} from ${shortDate(g.spentOn)}`} onClick={() => onDelete(g.id)}><Trash /></button>
