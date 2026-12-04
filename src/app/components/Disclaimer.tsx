@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Logo } from './Icons';
+import { ShareCta } from './ShareReceipt';
 
 // Shown in the footer of every page.
-export function Footer() {
+export function Footer({ cta = false }: { cta?: boolean }) {
   return (
     <footer className="footer">
       <div className="footer-top">
@@ -18,6 +19,7 @@ export function Footer() {
           <a href="mailto:hello@regretfolio.com">Contact</a>
         </nav>
       </div>
+      {cta && <ShareCta />}
       <p>RegretFolio shows hypothetical returns for entertainment and education only. Not investment advice. Past performance does not predict future results.</p>
       <div>© {new Date().getFullYear()} RegretFolio LLC</div>
     </footer>

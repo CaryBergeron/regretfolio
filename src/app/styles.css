@@ -244,3 +244,20 @@ main.content { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding:
 .faq summary { cursor: pointer; font-weight: 700; font-size: 15px; }
 .faq p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
 .nav-pro { color: var(--accent) !important; }
+
+/* ---------- Share receipt ---------- */
+.receipt { position: relative; background: #fff; color: #0B0D0E; border-radius: 4px 4px 0 0; padding: 18px 18px 26px; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 8px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 8px repeat-x; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; margin-bottom: 0; }
+.receipt-head { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: Inter, system-ui, sans-serif; font-size: 17px; letter-spacing: -.02em; margin-bottom: 8px; }
+.receipt-head .brand-accent { color: #087F50; }
+.receipt-c { text-align: center; color: #5B6268; font-size: 11px; letter-spacing: .06em; }
+.receipt-c.sm { letter-spacing: 0; line-height: 1.6; }
+.receipt-dash { border-top: 2px dashed #C9CED2; margin: 10px 0; }
+.receipt-ln { display: flex; justify-content: space-between; gap: 12px; margin: 5px 0; }
+.receipt-ln span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.receipt-ln.big { font-weight: 800; font-size: 15px; }
+.receipt .up { color: #087F50; font-weight: 800; } .receipt .down { color: #B93A0A; font-weight: 800; }
+.receipt .muted { color: #5B6268; }
+.share-cta { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; text-decoration: none; color: var(--text); font-size: 14px; max-width: 460px; background: var(--bg); }
+.share-cta:hover { border-color: var(--accent); }
+.share-cta svg { flex: none; }
+.receipt-well { background: var(--surface); border-radius: 12px; padding: 16px 16px 24px; }
