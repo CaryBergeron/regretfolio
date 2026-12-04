@@ -3,6 +3,8 @@ import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { LegalPage } from './pages/Legal';
 import { AdminPage } from './pages/Admin';
+import { ProPage } from './pages/Pro';
+import { PublicShell } from './components/Layout';
 import { LogPage } from './pages/Log';
 import { LoginPage } from './pages/Login';
 import { RegretsPage } from './pages/Regrets';
@@ -23,6 +25,10 @@ export function App() {
       <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/disclaimer" element={<LegalPage kind="disclaimer" />} />
+      {/* Public sales page: inside the app layout when signed in, standalone otherwise. */}
+      <Route path="/pro" element={loading ? null : me ? <Layout /> : <PublicShell />}>
+        <Route index element={<ProPage />} />
+      </Route>
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/log" element={<LogPage />} />

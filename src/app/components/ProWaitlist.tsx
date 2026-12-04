@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { Link } from 'react-router-dom';
+import { PRO_PRICING } from '../../shared';
 import { useApp } from '../state';
 
 const PERKS = [
@@ -31,7 +33,7 @@ export function ProWaitlist({ compact }: { compact?: boolean }) {
       {!compact && (
         <ul className="perks">{PERKS.map((p) => <li key={p}>{p}</li>)}</ul>
       )}
-      <div className="muted" style={{ fontSize: 12 }}>About $9/month. Waitlist members hear first.</div>
+      <div className="muted" style={{ fontSize: 12 }}>From ${PRO_PRICING.monthly}/month. Waitlist members get a founding price. <Link to="/pro" style={{ color: 'var(--accent)', fontWeight: 600 }}>See everything in Pro</Link></div>
       {joined ? (
         <div className="waitlist-done">
           <span>✓ You're on the waitlist</span>

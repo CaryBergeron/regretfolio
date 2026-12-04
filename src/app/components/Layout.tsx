@@ -27,9 +27,11 @@ export function Layout() {
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/regrets">All regrets</NavLink>
             <NavLink to="/settings">Settings</NavLink>
+            {me?.plan === 'free' && <NavLink to="/pro" className={({ isActive }) => 'nav-pro' + (isActive ? ' active' : '')}>Pro</NavLink>}
             {me?.isAdmin && <NavLink to="/admin">Admin</NavLink>}
           </nav>
           <div className="spacer mobile-only" />
+          {me?.plan === 'free' && <NavLink to="/pro" className="mobile-only admin-mini nav-pro">Pro</NavLink>}
           {me?.isAdmin && <NavLink to="/admin" className="mobile-only admin-mini">Admin</NavLink>}
           <ThemeToggle />
           <Link to="/settings" className="icon-btn mobile-only" aria-label="Account and settings"><User /></Link>
@@ -43,6 +45,20 @@ export function Layout() {
         <Link to="/log" className="btn btn-primary"><Plus />Log a regret</Link>
         <NavLink to="/regrets" className="icon-btn" aria-label="All regrets"><List /></NavLink>
       </nav>}
+    </div>
+  );
+}
+
+// Header and footer for public pages when nobody is signed in.
+export function PublicShell() {
+  return (
+    <div className="shell">
+      <header className="topbar"><div className="topbar-inner">
+        <Link to="/" className="brand"><Logo />RegretFolio</Link><div className="spacer" style={{ flex: 1 }} /><ThemeToggle />
+        <Link to="/login" className="btn btn-primary" style={{ height: 40 }}>Sign in</Link>
+      </div></header>
+      <main className="content"><Outlet /></main>
+      <Footer />
     </div>
   );
 }

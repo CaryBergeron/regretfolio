@@ -87,3 +87,6 @@ export type AdminStats = {
   sources: { source: string; n: number }[];
   categories: { category: string; n: number; cents: number }[];
 };
+
+// Pro pricing shown on the sales page and the waitlist card (USD).
+export const PRO_PRICING = { monthly: 4.99, yearly: 29.99, founding: 19.99 };

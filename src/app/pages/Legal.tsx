@@ -4,6 +4,7 @@ import { Footer } from '../components/Disclaimer';
 import { Logo } from '../components/Icons';
 import { ThemeToggle } from '../components/Layout';
 import { CONTACT_EMAIL, LEGAL, operator } from '../legal-info';
+import { PRO_PRICING } from '../../shared';
 
 export type LegalKind = 'terms' | 'privacy' | 'disclaimer';
 
@@ -68,8 +69,8 @@ function Terms() {
       <S title="3. Free and Pro plans">
         <ul>
           <li>The free plan includes core features we choose, and we may change them.</li>
-          <li><b>Pro costs $9 per month</b> (plus any applicable tax) and is billed through Stripe.</li>
-          <li><b>Automatic renewal:</b> Pro renews every month and your payment method is charged automatically until you cancel.</li>
+          <li><b>Pro costs ${PRO_PRICING.monthly.toFixed(2)} per month or ${PRO_PRICING.yearly.toFixed(2)} per year</b> (plus any applicable tax) and is billed through Stripe. Promotional prices, such as a founding-member price, apply only for the period stated.</li>
+          <li><b>Automatic renewal:</b> Pro renews every month or year, depending on the plan you choose, and your payment method is charged automatically until you cancel.</li>
           <li><b>Cancel anytime</b> in Settings, or by emailing <Email />. Cancellation takes effect at the end of the current billing period, and you keep Pro until then.</li>
           <li><b>Refunds:</b> payments are non-refundable except where required by law or at our discretion.</li>
           <li><b>Price changes:</b> we will give at least 30 days' notice by email before a price change affects you, and you can cancel before it takes effect.</li>
