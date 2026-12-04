@@ -5,6 +5,7 @@ import { api } from '../api';
 import { track } from '../analytics';
 import { assetName, money, signedMoney } from '../format';
 import { Logo } from './Icons';
+import { siFacebook, siInstagram, siReddit, siThreads, siTiktok, siWhatsapp, siX } from 'simple-icons';
 
 // Receipt-style share card: on-screen preview plus a 1080x1350 PNG drawn on a canvas
 // (portrait size works for Instagram, TikTok, Threads, X and Facebook).
@@ -13,6 +14,34 @@ const SITE = 'regretfolio.com';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 type Line = { label: string; value: string };
+
+type Channel = {
+  id: string; label: string; bg?: string; path?: string;
+  web?: boolean;                                  // opens the network's share page in a new window
+  image?: boolean;                                // takes the image file instead of a link
+  href?: (url: string, text: string) => string;
+};
+const enc = encodeURIComponent;
+const BUBBLE = 'M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.6 3.5 6.1L4.6 21l4.3-2.3c1 .2 2 .3 3.1.3 5.5 0 10-3.6 10-8s-4.5-8-10-8z';
+const MAIL = 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.4V17h16V7.4l-8 5.3-8-5.3zM5.2 7 12 11.5 18.8 7H5.2z';
+const MORE = 'M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z';
+const LINK_ICON = 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7';
+const DOWNLOAD_ICON = 'M12 3v12m0 0-5-5m5 5 5-5M4 19h16';
+
+const SOCIAL: Channel[] = [
+  { id: 'facebook', label: 'Facebook', bg: '#0866FF', path: siFacebook.path, web: true, href: (u) => `https://www.facebook.com/sharer/sharer.php?u=${enc(u)}` },
+  { id: 'instagram', label: 'Instagram', bg: 'linear-gradient(45deg,#FEDA75,#FA7E1E 25%,#D62976 50%,#962FBF 75%,#4F5BD5)', path: siInstagram.path, image: true },
+  { id: 'tiktok', label: 'TikTok', bg: '#000', path: siTiktok.path, image: true },
+  { id: 'x', label: 'X', bg: '#000', path: siX.path, web: true, href: (u, t) => `https://x.com/intent/post?text=${enc(t)}&url=${enc(u)}` },
+  { id: 'threads', label: 'Threads', bg: '#000', path: siThreads.path, web: true, href: (u, t) => `https://www.threads.net/intent/post?text=${enc(`${t} ${u}`)}` },
+  { id: 'whatsapp', label: 'WhatsApp', bg: '#25D366', path: siWhatsapp.path, web: true, href: (u, t) => `https://wa.me/?text=${enc(`${t} ${u}`)}` },
+  { id: 'reddit', label: 'Reddit', bg: '#FF4500', path: siReddit.path, web: true, href: (u, t) => `https://www.reddit.com/submit?url=${enc(u)}&title=${enc(t.replace(/:$/, ''))}` },
+  { id: 'sms', label: 'Messages', bg: '#34C759', path: BUBBLE, href: (u, t) => `sms:?&body=${enc(`${t} ${u}`)}` },
+  { id: 'email', label: 'Email', bg: '#5B6268', path: MAIL, href: (u, t) => `mailto:?subject=${enc('My regret receipt')}&body=${enc(`${t}\n\n${u}`)}` },
+  { id: 'more', label: 'More', bg: '#8A9196', path: MORE },
+];
+const COPY: Channel = { id: 'copy', label: 'Copy link' };
+const DOWNLOAD: Channel = { id: 'download', label: 'Download image' };
 
 function receiptLines(data: DashboardData) {
   const top = [...data.recent].sort((a, b) => b.totalSpentCents - a.totalSpentCents).slice(0, 3);
@@ -53,39 +82,51 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
     return next;
   };
 
-  const run = async (mode: 'share' | 'facebook' | 'copy' | 'download') => {
+  const text = `My regrets would be worth ${r.worth}. See what yours are worth:`;
+  const withSource = (url: string, ch: string) => `${url}&utm_content=${ch}`;
+
+  const download = async () => {
+    const url = URL.createObjectURL(await toBlob(await drawReceipt(r)));
+    const a = document.createElement('a'); a.href = url; a.download = 'regretfolio-receipt.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  const run = async (ch: Channel) => {
     setBusy(true); setNote(null);
-    // Facebook's share window must open inside the click, before any await, or it's blocked.
-    const fb = mode === 'facebook' ? window.open('about:blank', '_blank', 'width=640,height=640') : null;
+    // Web share pages must open inside the click, before any await, or the popup is blocked.
+    const win = ch.web ? window.open('about:blank', '_blank', 'width=640,height=700') : null;
     try {
-      if (mode === 'download') {
-        const url = URL.createObjectURL(await toBlob(await drawReceipt(r)));
-        const a = document.createElement('a'); a.href = url; a.download = 'regretfolio-receipt.png'; a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-        track('share_card_shared', { channel: 'download' });
-        return;
+      if (ch.id === 'download') {
+        await download();
+      } else if (ch.image) {
+        // Instagram and TikTok take an image, not a link: hand over the file, or save it.
+        const file = new File([await toBlob(await drawReceipt(r))], 'regretfolio-receipt.png', { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+        else { await download(); setNote(`Saved the image. Post it in ${ch.label} and put regretfolio.com in your caption.`); }
+      } else if (ch.id === 'copy') {
+        const pending = getLink().then((l) => `${text} ${withSource(l.url, 'copy')}`);
+        try {
+          // ClipboardItem with a promise keeps Safari's permission across the network wait.
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': pending.then((t) => new Blob([t], { type: 'text/plain' })) })]);
+        } catch { await navigator.clipboard.writeText(await pending); }
+        setNote('Link copied. Paste it anywhere and your receipt shows up as the preview.');
+      } else {
+        const l = await getLink();
+        const url = withSource(l.url, ch.id);
+        if (ch.id === 'more') await navigator.share({ title: 'My regret receipt', text, url });
+        else {
+          const target = ch.href!(url, text);
+          if (win) win.location.href = target; else window.location.href = target;
+        }
       }
-      const l = await getLink();
-      const text = `My regrets would be worth ${r.worth}. See what yours are worth:`;
-      if (mode === 'facebook') {
-        const u = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(l.url)}`;
-        if (fb) fb.location.href = u; else window.open(u, '_blank');
-        track('share_card_shared', { channel: 'facebook' });
-        return;
-      }
-      if (mode === 'share' && navigator.share) {
-        await navigator.share({ title: 'My regret receipt', text, url: l.url });
-        track('share_card_shared', { channel: 'native' });
-        return;
-      }
-      await navigator.clipboard.writeText(`${text} ${l.url}`);
-      setNote('Link copied. Paste it into any post and your receipt shows up as the preview.');
-      track('share_card_shared', { channel: 'copy' });
+      track('share_card_shared', { channel: ch.id });
     } catch (e) {
-      fb?.close();
-      if ((e as Error).name !== 'AbortError') setNote('Could not make your share link. Try again.');
+      win?.close();
+      if ((e as Error).name !== 'AbortError') setNote('Could not share right now. Try again.');
     } finally { setBusy(false); }
   };
+
+  const canNative = typeof navigator !== 'undefined' && !!navigator.share;
 
   return (
     <section className="card" id="share">
@@ -103,14 +144,31 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
         <div className="receipt-dash" />
         <div className="receipt-c sm">Hypothetical. Not investment advice.<br />{SITE}</div>
       </div></div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 18 }}>
-        <button className="btn btn-primary" disabled={busy} onClick={() => run('share')}>Share</button>
-        <button className="btn" disabled={busy} onClick={() => run('facebook')}>Facebook</button>
-        <button className="btn" disabled={busy} onClick={() => run('copy')}>Copy link</button>
-        <button className="btn" disabled={busy} onClick={() => run('download')}>Download image</button>
+      <div className="share-box">
+        <div className="share-title">Share your receipt</div>
+        <div className="share-icons">
+          {SOCIAL.filter((ch) => ch.id !== 'more' || canNative).map((ch) => (
+            <button key={ch.id} className="share-icon" disabled={busy} onClick={() => run(ch)} aria-label={`Share on ${ch.label}`} title={ch.label}>
+              <span className="share-dot" style={{ background: ch.bg }}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={ch.path} fill="#fff" /></svg>
+              </span>
+              <span className="share-label">{ch.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="share-actions">
+          <button className="btn" disabled={busy} onClick={() => run(COPY)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={LINK_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Copy link
+          </button>
+          <button className="btn" disabled={busy} onClick={() => run(DOWNLOAD)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={DOWNLOAD_ICON} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            Download
+          </button>
+        </div>
+        {note && <div className="disclaimer share-note">{note}</div>}
+        <div className="disclaimer">Shared links show this receipt, never your name or email.</div>
       </div>
-      <div className="disclaimer" style={{ marginTop: 8 }}>Sharing makes a public link showing this receipt (no name or email).</div>
-      {note && <div className="disclaimer" style={{ marginTop: 8 }}>{note}</div>}
     </section>
   );
 }
