@@ -16,6 +16,7 @@ export function ThemeToggle() {
 }
 
 export function Layout() {
+  const { me } = useApp();
   const onLog = useLocation().pathname === '/log';
   return (
     <div className="shell">
@@ -26,8 +27,10 @@ export function Layout() {
             <NavLink to="/" end>Dashboard</NavLink>
             <NavLink to="/regrets">All regrets</NavLink>
             <NavLink to="/settings">Settings</NavLink>
+            {me?.isAdmin && <NavLink to="/admin">Admin</NavLink>}
           </nav>
           <div className="spacer mobile-only" />
+          {me?.isAdmin && <NavLink to="/admin" className="mobile-only admin-mini">Admin</NavLink>}
           <ThemeToggle />
           <Link to="/settings" className="icon-btn mobile-only" aria-label="Account and settings"><User /></Link>
           <Link to="/log" className="btn btn-primary desktop-only" style={{ height: 44 }}><Plus size={16} />Log a regret</Link>

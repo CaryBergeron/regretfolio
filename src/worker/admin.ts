@@ -1,12 +1,17 @@
-// Private owner dashboard. Access is limited to emails listed in the
-// ADMIN_EMAILS variable (comma-separated), set in the Cloudflare dashboard.
+// Private owner dashboard. Access is limited to owner emails, matched by
+// SHA-256 hash (ADMIN_EMAIL_SHA256 in wrangler.jsonc, so no address sits in the
+// repo) or listed in plain text in the optional ADMIN_EMAILS dashboard variable.
 import type { Env } from './env';
 import type { AdminStats } from '../shared';
+import { sha256 } from './auth';
 
-export function isAdminEmail(env: Env, email: string | null | undefined) {
+const list = (v?: string) => (v ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+export async function isAdminEmail(env: Env, email: string | null | undefined) {
   if (!email) return false;
-  const list = (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return list.includes(email.toLowerCase());
+  const e = email.trim().toLowerCase();
+  if (list(env.ADMIN_EMAILS).includes(e)) return true;
+  return list(env.ADMIN_EMAIL_SHA256).includes(await sha256(e));
 }
 
 const n = (r: Record<string, unknown> | null, k = 'n') => Number(r?.[k] ?? 0);
