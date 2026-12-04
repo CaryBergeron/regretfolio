@@ -87,14 +87,6 @@ export function AdminPage() {
         </div>
 
         <h2 className="admin-h">Plans</h2>
-        {data.waitlistEmails.length > 0 && (
-          <button className="link-btn" style={{ marginBottom: 10 }} onClick={() => {
-            const csv = 'email,joined_utc\n' + data.waitlistEmails.map((w) => `${w.email},${w.joined}`).join('\n');
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-            a.download = 'regretfolio-pro-waitlist.csv'; a.click();
-          }}>Download waitlist CSV ({data.waitlistEmails.length})</button>
-        )}
         <div className="stats">
           <Stat label="Pro waitlist" value={plans.waitlist} sub={users.total ? `${Math.round((plans.waitlist / users.total) * 100)}% of users` : undefined} />
           <Stat label="Paying Pro" value={plans.pro} sub="Stripe not connected yet" />
@@ -102,6 +94,8 @@ export function AdminPage() {
           <Stat label="MRR" value={moneyShort(plans.pro * 900)} sub="At $9/mo" />
         </div>
       </section>
+
+      <WaitlistCard data={data} onChange={load} />
 
       <section className="card">
         <div className="section-head"><h2>Recent signups</h2><span className="muted" style={{ fontSize: 13 }}>latest 50</span></div>
@@ -135,5 +129,57 @@ export function AdminPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+function WaitlistCard({ data, onChange }: { data: AdminStats; onChange: () => void }) {
+  const [size, setSize] = useState('20');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const waiting = data.waitlistEmails.filter((w) => !w.batch).length;
+
+  const run = async (path: string, body: unknown, ok: (r: any) => string) => {
+    setBusy(true); setMsg(null);
+    try { const r = await api<any>(path, { method: 'POST', body }); setMsg({ ok: true, text: ok(r) }); onChange(); }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    setBusy(false);
+  };
+  const csv = () => {
+    const rows = 'email,joined_utc,batch\n' + data.waitlistEmails.map((w) => `${w.email},${w.joined},${w.batch ?? ''}`).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([rows], { type: 'text/csv' }));
+    a.download = 'regretfolio-pro-waitlist.csv'; a.click();
+  };
+
+  return (
+    <section className="card">
+      <div className="section-head"><h2>Pro waitlist</h2>
+        <span className="muted" style={{ fontSize: 13 }}>{data.waitlistEmails.length} total · {waiting} not emailed yet</span></div>
+      <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '8px 0 14px' }}>
+        Everyone who joins is added to the <b>Pro waitlist</b> segment in Resend automatically. To email a few at a time,
+        create a batch: it takes the oldest people not yet in a batch and puts them in their own Resend segment.
+        Then in Resend, go to Broadcasts › Create, and pick that segment as the audience.
+      </p>
+      <div className="batch-row">
+        <label htmlFor="batch-size" className="muted" style={{ fontSize: 13, fontWeight: 600 }}>Batch size</label>
+        <input id="batch-size" className="input" type="number" min={1} max={500} value={size} onChange={(e) => setSize(e.target.value)} style={{ width: 90, height: 44 }} />
+        <button className="btn btn-primary" style={{ height: 44 }} disabled={busy || !waiting}
+          onClick={() => run('/admin/waitlist/batch', { size: Number(size) }, (r) => `Created Resend segment "${r.segment}" with ${r.count} people. Send a Broadcast to it in Resend.`)}>
+          {busy ? 'Working…' : `Create batch of ${Math.min(Number(size) || 0, waiting)}`}
+        </button>
+      </div>
+      {msg && <div className={msg.ok ? 'hint' : 'error'} style={{ marginTop: 10 }}>{msg.text}</div>}
+      <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
+        <a className="link-btn" href="https://resend.com/broadcasts" target="_blank" rel="noreferrer">Open Resend Broadcasts ↗</a>
+        <button className="link-btn" disabled={busy} onClick={() => run('/admin/waitlist/sync', {}, (r) => `Synced ${r.synced} people to the "${r.segment}" segment.`)}>Re-sync everyone to Resend</button>
+        {data.waitlistEmails.length > 0 && <button className="link-btn" onClick={csv}>Download CSV</button>}
+      </div>
+      {data.waitlistBatches.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <h2 className="admin-h" style={{ marginTop: 0 }}>Batches</h2>
+          {data.waitlistBatches.map((b) => <div className="row" key={b.name}><span className="grow">{b.name}</span><span className="muted">{b.count} people</span></div>)}
+        </div>
+      )}
+    </section>
   );
 }

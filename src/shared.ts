@@ -80,7 +80,8 @@ export type AdminStats = {
   regrets: { total: number; totalCents: number; worthCents: number; last7d: number };
   active: { last7d: number; last30d: number };
   plans: { pro: number; comped: number; waitlist: number };
-  waitlistEmails: { email: string; joined: string }[];
+  waitlistEmails: { email: string; joined: string; batch: string | null }[];
+  waitlistBatches: { name: string; count: number; at: string }[];
   signupsByDay: { day: string; n: number }[];
   recent: { email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
   sources: { source: string; n: number }[];

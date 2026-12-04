@@ -55,7 +55,8 @@ export async function adminStats(env: Env): Promise<AdminStats> {
   const { latest, closeAt } = await priceLookup(env, assets, from < '9999' ? from : new Date().toISOString().slice(0, 10));
   const pays = expand(allRegrets, allAllocs, closeAt);
   const spentCents = pays.reduce((s, p) => s + p.cents, 0);
-  const waitlistRows = (await db.prepare("SELECT email, pro_waitlist_at joined FROM users WHERE pro_waitlist_at IS NOT NULL AND plan = 'free' ORDER BY pro_waitlist_at").all<{ email: string; joined: string }>()).results;
+  const waitlistRows = (await db.prepare("SELECT email, pro_waitlist_at joined, waitlist_batch batch FROM users WHERE pro_waitlist_at IS NOT NULL AND plan = 'free' ORDER BY pro_waitlist_at").all<{ email: string; joined: string; batch: string | null }>()).results;
+  const batchRows = (await db.prepare('SELECT waitlist_batch name, COUNT(*) count, MIN(waitlist_batch_at) at FROM users WHERE waitlist_batch IS NOT NULL GROUP BY waitlist_batch ORDER BY at DESC').all<{ name: string; count: number; at: string }>()).results;
   const worthCents = Math.round(pays.reduce((s, p) => s + p.units * (latest(p.asset)?.close ?? 0) * 100, 0));
 
   // Fill in days with no signups so the chart has 30 even bars.
@@ -72,6 +73,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     active: { last7d: n(active7), last30d: n(active30) },
     plans: { pro: n(pro), comped: n(comped), waitlist: n(waitlist) },
     waitlistEmails: waitlistRows,
+    waitlistBatches: batchRows,
     signupsByDay: days,
     recent: recent.results.map((r) => ({ email: r.email, createdAt: r.created_at, plan: r.plan, source: r.source, regrets: r.regrets, lastRegret: r.last_regret, waitlist: !!r.waitlist })),
     sources: sources.results,

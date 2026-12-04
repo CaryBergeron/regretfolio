@@ -1,10 +1,11 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { ASSET_IDS, CATEGORIES, type AssetId, type Mix } from '../shared';
 import { CLIENT_EVENTS, countBucket, track } from './analytics';
 import {
   cleanAttribution, consumeLoginToken, sha256, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
 } from './auth';
 import { adminStats, isAdminEmail } from './admin';
+import { addToSegment, removeFromSegment, segmentId, WAITLIST_SEGMENT } from './resend';
 import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
@@ -94,6 +95,49 @@ app.get('/admin/stats', async (c) => {
   return c.json(await adminStats(c.env));
 });
 
+async function requireAdmin(c: Context<{ Bindings: Env; Variables: any }>) {
+  const u = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(c.get('userId')).first<{ email: string }>();
+  return isAdminEmail(c.env, u?.email);
+}
+
+// Put every waitlisted free user into the Resend "Pro waitlist" segment.
+app.post('/admin/waitlist/sync', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const rows = (await c.env.DB.prepare("SELECT email FROM users WHERE pro_waitlist_at IS NOT NULL AND plan = 'free'").all<{ email: string }>()).results;
+  try {
+    const seg = await segmentId(c.env, WAITLIST_SEGMENT);
+    for (const r of rows) await addToSegment(c.env, r.email, seg);
+    return c.json({ ok: true, synced: rows.length, segment: WAITLIST_SEGMENT });
+  } catch (e) { console.error(e); return c.json({ error: resendHint(e) }, 502); }
+});
+
+// Take the next N waitlisted users (oldest first, never batched before) and put them
+// in a new Resend segment, so a Broadcast can go to just that batch.
+app.post('/admin/waitlist/batch', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const { size } = await c.req.json<{ size?: number }>().catch(() => ({ size: 20 }));
+  const n = Math.min(500, Math.max(1, Math.floor(Number(size) || 20)));
+  const rows = (await c.env.DB.prepare(
+    "SELECT id, email FROM users WHERE pro_waitlist_at IS NOT NULL AND plan = 'free' AND waitlist_batch IS NULL ORDER BY pro_waitlist_at LIMIT ?"
+  ).bind(n).all<{ id: string; email: string }>()).results;
+  if (!rows.length) return c.json({ error: 'Everyone on the waitlist is already in a batch.' }, 400);
+  const k = ((await c.env.DB.prepare('SELECT COUNT(DISTINCT waitlist_batch) n FROM users WHERE waitlist_batch IS NOT NULL').first<{ n: number }>())?.n ?? 0) + 1;
+  const name = `Waitlist batch ${k} (${today()}, ${rows.length})`;
+  try {
+    const seg = await segmentId(c.env, name);
+    const done: string[] = [];
+    for (const r of rows) { await addToSegment(c.env, r.email, seg); done.push(r.id); }
+    await c.env.DB.batch(done.map((id) => c.env.DB.prepare("UPDATE users SET waitlist_batch = ?, waitlist_batch_at = datetime('now') WHERE id = ?").bind(name, id)));
+    return c.json({ ok: true, segment: name, count: done.length });
+  } catch (e) { console.error(e); return c.json({ error: resendHint(e) }, 502); }
+});
+
+function resendHint(e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/401|403|restricted|permission/i.test(msg)) return 'Resend refused: the API key needs "Full access" (a Sending-only key can\'t manage contacts).';
+  return `Resend error: ${msg.slice(0, 200)}`;
+}
+
 // ---------- Account ----------
 
 function parseMix(raw: unknown): Mix | null {
@@ -123,6 +167,14 @@ app.post('/me/waitlist', async (c) => {
     ? "UPDATE users SET pro_waitlist_at = COALESCE(pro_waitlist_at, datetime('now')) WHERE id = ?"
     : 'UPDATE users SET pro_waitlist_at = NULL WHERE id = ?').bind(c.get('userId')).run();
   c.executionCtx.waitUntil(track(c.env, c.get('userId'), join ? 'pro_waitlist_joined' : 'pro_waitlist_left', { source: 'app' }));
+  // Mirror into the Resend "Pro waitlist" segment (best effort; admin can re-sync).
+  const u = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(c.get('userId')).first<{ email: string }>();
+  if (u && c.env.RESEND_API_KEY) c.executionCtx.waitUntil((async () => {
+    try {
+      const seg = await segmentId(c.env, WAITLIST_SEGMENT);
+      if (join) await addToSegment(c.env, u.email, seg); else await removeFromSegment(c.env, u.email, seg);
+    } catch (e) { console.error('resend waitlist sync', e); }
+  })());
   return c.json({ ok: true, waitlist: join });
 });
 
