@@ -101,7 +101,7 @@ export function Dashboard() {
             const p = pct(a.worthCents, a.spentCents);
             return (
               <div className="row" key={a.asset}>
-                <div className="badge">{a.asset}</div>
+                <div className="badge" style={a.asset.length > 4 ? { fontSize: 9 } : undefined}>{a.asset}</div>
                 <div className="grow"><div className="title">{assetName(a.asset)}</div><div className="sub">{moneyShort(a.spentCents)} spent</div></div>
                 <div className="right"><div className="big">{money(a.worthCents)}</div><div className={p >= 0 ? 'up' : 'down'} style={{ fontSize: 13, fontWeight: 600 }}>{pctText(p)}</div></div>
               </div>

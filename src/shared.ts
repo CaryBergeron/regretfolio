@@ -1,14 +1,36 @@
 // Shared between the worker and the app.
 
-export type AssetId = 'BTC' | 'ETH' | 'NVDA' | 'TSLA' | 'AAPL' | 'VOO';
+export type AssetId =
+  | 'BTC' | 'ETH' | 'SOL'
+  | 'NVDA' | 'TSLA' | 'AAPL' | 'AMZN' | 'MSFT' | 'GOOGL' | 'META'
+  | 'VOO' | 'QQQ'
+  | 'BND' | 'HYSA';
 
-export const ASSETS: { id: AssetId; name: string; label: string; kind: 'crypto' | 'stock' }[] = [
-  { id: 'BTC', name: 'Bitcoin', label: 'Bitcoin (BTC)', kind: 'crypto' },
-  { id: 'NVDA', name: 'NVIDIA', label: 'NVIDIA (NVDA)', kind: 'stock' },
-  { id: 'VOO', name: 'S&P 500 (VOO)', label: 'S&P 500 (VOO)', kind: 'stock' },
-  { id: 'TSLA', name: 'Tesla', label: 'Tesla (TSLA)', kind: 'stock' },
-  { id: 'ETH', name: 'Ethereum', label: 'Ethereum (ETH)', kind: 'crypto' },
-  { id: 'AAPL', name: 'Apple', label: 'Apple (AAPL)', kind: 'stock' }
+export type AssetGroup = 'Stocks' | 'Index funds' | 'Crypto' | 'Safer options';
+export const ASSET_GROUPS: AssetGroup[] = ['Stocks', 'Index funds', 'Crypto', 'Safer options'];
+
+// kind: 'stock' (Tiingo end-of-day, split/dividend adjusted), 'crypto' (Tiingo crypto),
+// or 'rate' (a fixed annual yield compounded daily, for savings).
+export type Asset = { id: AssetId; name: string; label: string; kind: 'crypto' | 'stock' | 'rate'; group: AssetGroup; apy?: number };
+
+// High-yield savings rate used for the "savings account" comparison.
+export const SAVINGS_APY = 0.04;
+
+export const ASSETS: Asset[] = [
+  { id: 'NVDA', name: 'NVIDIA', label: 'NVIDIA (NVDA)', kind: 'stock', group: 'Stocks' },
+  { id: 'TSLA', name: 'Tesla', label: 'Tesla (TSLA)', kind: 'stock', group: 'Stocks' },
+  { id: 'AAPL', name: 'Apple', label: 'Apple (AAPL)', kind: 'stock', group: 'Stocks' },
+  { id: 'AMZN', name: 'Amazon', label: 'Amazon (AMZN)', kind: 'stock', group: 'Stocks' },
+  { id: 'MSFT', name: 'Microsoft', label: 'Microsoft (MSFT)', kind: 'stock', group: 'Stocks' },
+  { id: 'GOOGL', name: 'Google', label: 'Google (GOOGL)', kind: 'stock', group: 'Stocks' },
+  { id: 'META', name: 'Meta', label: 'Meta (META)', kind: 'stock', group: 'Stocks' },
+  { id: 'VOO', name: 'S&P 500 (VOO)', label: 'S&P 500 (VOO)', kind: 'stock', group: 'Index funds' },
+  { id: 'QQQ', name: 'Nasdaq 100 (QQQ)', label: 'Nasdaq 100 (QQQ)', kind: 'stock', group: 'Index funds' },
+  { id: 'BTC', name: 'Bitcoin', label: 'Bitcoin (BTC)', kind: 'crypto', group: 'Crypto' },
+  { id: 'ETH', name: 'Ethereum', label: 'Ethereum (ETH)', kind: 'crypto', group: 'Crypto' },
+  { id: 'SOL', name: 'Solana', label: 'Solana (SOL)', kind: 'crypto', group: 'Crypto' },
+  { id: 'BND', name: 'Bonds (BND)', label: 'Total bond market (BND)', kind: 'stock', group: 'Safer options' },
+  { id: 'HYSA', name: 'High-yield savings', label: `High-yield savings (${SAVINGS_APY * 100}% APY)`, kind: 'rate', group: 'Safer options', apy: SAVINGS_APY }
 ];
 
 export const ASSET_IDS = ASSETS.map((a) => a.id);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ASSETS, CATEGORIES, type AssetId, type Mix } from '../../shared';
+import { ASSETS, ASSET_GROUPS, CATEGORIES, type AssetId, type Mix } from '../../shared';
 import { api } from '../api';
 import { Hypothetical } from '../components/Disclaimer';
 import { Chevron, Close, Trash } from '../components/Icons';
@@ -144,9 +144,10 @@ export function LogPage() {
                     <label className="sr-only" htmlFor={`asset-${i}`}>Asset {i + 1}</label>
                     <select id={`asset-${i}`} className="select" value={m.asset}
                       onChange={(e) => setMix(mix.map((x, j) => (j === i ? { ...x, asset: e.target.value as AssetId } : x)))}>
-                      {ASSETS.filter((a) => a.id === m.asset || !mix.some((x) => x.asset === a.id)).map((a) => (
-                        <option key={a.id} value={a.id}>{a.label}</option>
-                      ))}
+                      {ASSET_GROUPS.map((g) => {
+                        const opts = ASSETS.filter((a) => a.group === g && (a.id === m.asset || !mix.some((x) => x.asset === a.id)));
+                        return opts.length ? <optgroup key={g} label={g}>{opts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</optgroup> : null;
+                      })}
                     </select>
                     <span>{m.pct}% · {money(slice)}</span>
                     {mix.length > 1 && (

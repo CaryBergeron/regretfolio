@@ -33,10 +33,24 @@ class TiingoProvider implements PriceProvider {
   }
 }
 
+// Savings: a fixed APY compounded daily. "Price" is the growth of $1 since 2018-01-01.
+class RateProvider implements PriceProvider {
+  async fetchDaily(asset: AssetId, from: string, to: string): Promise<DailyClose[]> {
+    const apy = ASSETS.find((a) => a.id === asset)!.apy ?? 0;
+    const origin = Date.parse('2018-01-01T00:00:00Z');
+    const out: DailyClose[] = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      const years = (Date.parse(d + 'T00:00:00Z') - origin) / (365 * 86400000);
+      out.push({ day: d, close: Math.pow(1 + apy, years) });
+    }
+    return out;
+  }
+}
+
 // Fake prices for local development without an API key. Deterministic, trends upward with noise.
 class FakeProvider implements PriceProvider {
   async fetchDaily(asset: AssetId, from: string, to: string): Promise<DailyClose[]> {
-    const base: Record<AssetId, number> = { BTC: 60000, ETH: 3000, NVDA: 120, TSLA: 250, AAPL: 200, VOO: 500 };
+    const base: Record<AssetId, number> = { BTC: 60000, ETH: 3000, SOL: 150, NVDA: 120, TSLA: 250, AAPL: 200, AMZN: 180, MSFT: 400, GOOGL: 170, META: 500, VOO: 500, QQQ: 450, BND: 72, HYSA: 1 };
     const out: DailyClose[] = [];
     const kind = ASSETS.find((a) => a.id === asset)!.kind;
     for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -51,7 +65,8 @@ class FakeProvider implements PriceProvider {
   }
 }
 
-export function provider(env: Env): PriceProvider {
+export function provider(env: Env, asset?: AssetId): PriceProvider {
+  if (asset && ASSETS.find((a) => a.id === asset)?.kind === 'rate') return new RateProvider();
   if (env.TIINGO_API_KEY) return new TiingoProvider(env.TIINGO_API_KEY);
   if (isDev(env)) return new FakeProvider();
   throw new Error('TIINGO_API_KEY is not set');
@@ -68,7 +83,7 @@ export async function ensureCoverage(env: Env, asset: AssetId, from: string, to:
     if (to > cov.to_day) ranges.push([addDays(cov.to_day, 1), to]);
   }
   if (!ranges.length) return;
-  const p = provider(env);
+  const p = provider(env, asset);
   for (const [a, b] of ranges) {
     const rows = await p.fetchDaily(asset, a, b);
     const stmts = rows.map((r) =>
