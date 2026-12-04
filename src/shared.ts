@@ -50,7 +50,7 @@ export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'syst
 
 export type AdminStats = {
   users: { total: number; last24h: number; last7d: number; last30d: number; activated: number };
-  regrets: { total: number; totalCents: number; last7d: number };
+  regrets: { total: number; totalCents: number; worthCents: number; last7d: number };
   active: { last7d: number; last30d: number };
   plans: { pro: number; comped: number };
   signupsByDay: { day: string; n: number }[];

@@ -45,6 +45,12 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     db.prepare(`SELECT category, COUNT(*) n, SUM(amount_cents) cents FROM regrets GROUP BY category ORDER BY n DESC`).all<{ category: string; n: number; cents: number }>(),
   ]);
 
+  // Site-wide hypothetical worth today: every allocation's units at the latest cached close.
+  const held = await db.prepare(`SELECT a.asset, SUM(a.units) units,
+      (SELECT close FROM prices p WHERE p.asset = a.asset ORDER BY day DESC LIMIT 1) close
+    FROM allocations a GROUP BY a.asset`).all<{ asset: string; units: number; close: number | null }>();
+  const worthCents = Math.round(held.results.reduce((s, h) => s + h.units * (h.close ?? 0) * 100, 0));
+
   // Fill in days with no signups so the chart has 30 even bars.
   const byDay = new Map(daily.results.map((d) => [d.day, d.n]));
   const days: { day: string; n: number }[] = [];
@@ -55,7 +61,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
 
   return {
     users: { total: n(total), last24h: n(d1), last7d: n(d7), last30d: n(d30), activated: n(activated) },
-    regrets: { total: n(rTotal), totalCents: n(rTotal, 'cents'), last7d: n(r7) },
+    regrets: { total: n(rTotal), totalCents: n(rTotal, 'cents'), worthCents, last7d: n(r7) },
     active: { last7d: n(active7), last30d: n(active30) },
     plans: { pro: n(pro), comped: n(comped) },
     signupsByDay: days,

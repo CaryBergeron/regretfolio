@@ -75,6 +75,17 @@ export function AdminPage() {
           <Stat label="Total logged" value={moneyShort(regrets.totalCents)} sub={regrets.total ? `avg ${moneyShort(Math.round(regrets.totalCents / regrets.total))}` : undefined} />
         </div>
 
+        <h2 className="admin-h">Site-wide totals (anonymous, for posts)</h2>
+        <div className="stats">
+          <Stat label="Regrets logged" value={regrets.total.toLocaleString()} />
+          <Stat label="Money spent" value={moneyShort(regrets.totalCents)} />
+          <Stat label="Worth today if invested" value={moneyShort(regrets.worthCents)}
+            sub={regrets.totalCents ? `${regrets.worthCents >= regrets.totalCents ? '+' : '−'}${Math.abs(Math.round((regrets.worthCents / regrets.totalCents - 1) * 100))}% hypothetical` : undefined} />
+        </div>
+        <div className="hint" style={{ marginTop: 8 }}>
+          Ready to paste: "RegretFolio users have logged {regrets.total.toLocaleString()} regrets totaling {moneyShort(regrets.totalCents)}. Invested instead, that would be {moneyShort(regrets.worthCents)} today (hypothetical, not investment advice)."
+        </div>
+
         <h2 className="admin-h">Plans</h2>
         <div className="stats">
           <Stat label="Paying Pro" value={plans.pro} sub="Stripe not connected yet" />
