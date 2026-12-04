@@ -22,6 +22,8 @@ export function attribution(): Record<string, string> {
     const q = new URLSearchParams(location.search);
     const a: Record<string, string> = {};
     for (const k of ['utm_source', 'utm_medium', 'utm_campaign']) { const v = q.get(k); if (v) a[k] = v; }
+    // Share links (/r/<id>) are kept short, so tag them here instead of in the URL.
+    if (!a.utm_source && location.pathname.startsWith('/r/')) Object.assign(a, { utm_source: 'share_card', utm_medium: 'social', utm_campaign: 'receipt' });
     const ref = q.get('ref'); if (ref) a.ref_code = ref;
     sessionStorage.setItem('rf-attr', JSON.stringify(a));
     return a;

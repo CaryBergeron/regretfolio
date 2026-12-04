@@ -1,10 +1,13 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { attribution, platform, track } from '../analytics';
 import { useApp } from '../state';
 
 // Public landing page for a shared regret receipt (regretfolio.com/r/<id>).
 export function SharePage() {
   const { id = '' } = useParams();
   const { me } = useApp();
+  useEffect(() => { track('landing_viewed', { ...attribution(), platform: platform() }); }, []);
   return (
     <div className="share-page">
       <h1>Someone's regrets, receipted.</h1>

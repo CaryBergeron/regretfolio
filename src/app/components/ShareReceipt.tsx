@@ -77,13 +77,12 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
       body: { card: portrait.toDataURL('image/png'), og: og.toDataURL('image/png'), worthCents: data.totals.worthCents },
     });
     track('share_card_created', { card_type: 'receipt' });
-    const next = { key, url: `${res.url}?utm_source=share_card&utm_medium=social&utm_campaign=receipt` };
+    const next = { key, url: res.url };
     setLink(next);
     return next;
   };
 
   const text = `My regrets would be worth ${r.worth}. See what yours are worth:`;
-  const withSource = (url: string, ch: string) => `${url}&utm_content=${ch}`;
 
   const download = async () => {
     const url = URL.createObjectURL(await toBlob(await drawReceipt(r)));
@@ -104,7 +103,8 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
         if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
         else { await download(); setNote(`Saved the image. Post it in ${ch.label} and put regretfolio.com in your caption.`); }
       } else if (ch.id === 'copy') {
-        const pending = getLink().then((l) => `${text} ${withSource(l.url, 'copy')}`);
+        // Just the link: extra words make a pasted link turn into a web search.
+        const pending = getLink().then((l) => l.url);
         try {
           // ClipboardItem with a promise keeps Safari's permission across the network wait.
           await navigator.clipboard.write([new ClipboardItem({ 'text/plain': pending.then((t) => new Blob([t], { type: 'text/plain' })) })]);
@@ -112,7 +112,7 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
         setNote('Link copied. Paste it anywhere and your receipt shows up as the preview.');
       } else {
         const l = await getLink();
-        const url = withSource(l.url, ch.id);
+        const url = l.url;
         if (ch.id === 'more') await navigator.share({ title: 'My regret receipt', text, url });
         else {
           const target = ch.href!(url, text);
