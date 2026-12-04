@@ -1,0 +1,61 @@
+// Private owner dashboard. Access is limited to emails listed in the
+// ADMIN_EMAILS variable (comma-separated), set in the Cloudflare dashboard.
+import type { Env } from './env';
+import type { AdminStats } from '../shared';
+
+export function isAdminEmail(env: Env, email: string | null | undefined) {
+  if (!email) return false;
+  const list = (env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return list.includes(email.toLowerCase());
+}
+
+const n = (r: Record<string, unknown> | null, k = 'n') => Number(r?.[k] ?? 0);
+
+export async function adminStats(env: Env): Promise<AdminStats> {
+  const db = env.DB;
+  const one = (sql: string) => db.prepare(sql).first<Record<string, unknown>>();
+  const [
+    total, d1, d7, d30, activated,
+    rTotal, r7, active7, active30,
+    pro, comped, daily, recent, sources, categories,
+  ] = await Promise.all([
+    one(`SELECT COUNT(*) n FROM users`),
+    one(`SELECT COUNT(*) n FROM users WHERE created_at >= datetime('now','-1 day')`),
+    one(`SELECT COUNT(*) n FROM users WHERE created_at >= datetime('now','-7 days')`),
+    one(`SELECT COUNT(*) n FROM users WHERE created_at >= datetime('now','-30 days')`),
+    one(`SELECT COUNT(DISTINCT user_id) n FROM regrets`),
+    one(`SELECT COUNT(*) n, COALESCE(SUM(amount_cents),0) cents FROM regrets`),
+    one(`SELECT COUNT(*) n FROM regrets WHERE created_at >= datetime('now','-7 days')`),
+    one(`SELECT COUNT(DISTINCT user_id) n FROM regrets WHERE created_at >= datetime('now','-7 days')`),
+    one(`SELECT COUNT(DISTINCT user_id) n FROM regrets WHERE created_at >= datetime('now','-30 days')`),
+    one(`SELECT COUNT(*) n FROM users WHERE plan = 'pro' AND stripe_customer_id IS NOT NULL`),
+    one(`SELECT COUNT(*) n FROM users WHERE plan = 'pro' AND stripe_customer_id IS NULL`),
+    db.prepare(`SELECT date(created_at) day, COUNT(*) n FROM users WHERE created_at >= datetime('now','-30 days') GROUP BY day ORDER BY day`).all<{ day: string; n: number }>(),
+    db.prepare(`SELECT u.email, u.created_at, u.plan, COALESCE(u.utm_source, CASE WHEN u.signup_ref_code IS NOT NULL THEN 'referral' END) source,
+                  (SELECT COUNT(*) FROM regrets r WHERE r.user_id = u.id) regrets,
+                  (SELECT MAX(created_at) FROM regrets r WHERE r.user_id = u.id) last_regret
+                FROM users u ORDER BY u.created_at DESC LIMIT 50`).all<{ email: string; created_at: string; plan: string; source: string | null; regrets: number; last_regret: string | null }>(),
+    db.prepare(`SELECT COALESCE(utm_source, CASE WHEN signup_ref_code IS NOT NULL THEN 'referral' ELSE 'direct' END) source, COUNT(*) n
+                FROM users GROUP BY source ORDER BY n DESC LIMIT 10`).all<{ source: string; n: number }>(),
+    db.prepare(`SELECT category, COUNT(*) n, SUM(amount_cents) cents FROM regrets GROUP BY category ORDER BY n DESC`).all<{ category: string; n: number; cents: number }>(),
+  ]);
+
+  // Fill in days with no signups so the chart has 30 even bars.
+  const byDay = new Map(daily.results.map((d) => [d.day, d.n]));
+  const days: { day: string; n: number }[] = [];
+  for (let i = 29; i >= 0; i--) {
+    const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    days.push({ day, n: byDay.get(day) ?? 0 });
+  }
+
+  return {
+    users: { total: n(total), last24h: n(d1), last7d: n(d7), last30d: n(d30), activated: n(activated) },
+    regrets: { total: n(rTotal), totalCents: n(rTotal, 'cents'), last7d: n(r7) },
+    active: { last7d: n(active7), last30d: n(active30) },
+    plans: { pro: n(pro), comped: n(comped) },
+    signupsByDay: days,
+    recent: recent.results.map((r) => ({ email: r.email, createdAt: r.created_at, plan: r.plan, source: r.source, regrets: r.regrets, lastRegret: r.last_regret })),
+    sources: sources.results,
+    categories: categories.results.map((c) => ({ category: c.category, n: c.n, cents: c.cents })),
+  };
+}

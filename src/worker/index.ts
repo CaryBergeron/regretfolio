@@ -4,6 +4,7 @@ import { CLIENT_EVENTS, countBucket, track } from './analytics';
 import {
   cleanAttribution, consumeLoginToken, sha256, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
 } from './auth';
+import { adminStats, isAdminEmail } from './admin';
 import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
 import { dashboard, listRegrets, RANGES } from './portfolio';
@@ -84,6 +85,15 @@ app.use('*', async (c, next) => {
   await next();
 });
 
+// ---------- Owner admin ----------
+
+app.get('/admin/stats', async (c) => {
+  const u = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(c.get('userId')).first<{ email: string }>();
+  if (!isAdminEmail(c.env, u?.email)) return c.json({ error: 'Not found' }, 404);
+  c.header('Cache-Control', 'no-store');
+  return c.json(await adminStats(c.env));
+});
+
 // ---------- Account ----------
 
 function parseMix(raw: unknown): Mix | null {
@@ -103,7 +113,7 @@ app.get('/me', async (c) => {
   const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan FROM users WHERE id = ?')
     .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string }>();
   if (!u) return c.json({ error: 'Not signed in' }, 401);
-  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan });
+  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: isAdminEmail(c.env, u.email) || undefined });
 });
 
 app.patch('/me', async (c) => {

@@ -4,3 +4,7 @@ DEV_MODE=true
 APP_URL=http://localhost:8787
 TIINGO_API_KEY=
 RESEND_API_KEY=
+# Comma-separated emails that can open /admin.
+ADMIN_EMAILS=
+# PostHog project API key (public, starts with phc_). Optional.
+POSTHOG_KEY=

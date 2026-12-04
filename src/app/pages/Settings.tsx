@@ -52,6 +52,8 @@ export function SettingsPage() {
           </div>
         ))}
       </div>
+      {me.isAdmin && <Link to="/admin" className="row" style={{ margin: '0 20px', minHeight: 52, color: 'inherit', textDecoration: 'none' }}>
+        <span className="grow" style={{ fontSize: 15, fontWeight: 500 }}>Admin dashboard</span><span className="muted">›</span></Link>}
       <div className="hint" style={{ padding: '6px 20px 0' }}>Change your usual mix any time from Log a regret › More options.</div>
 
       <div className="disclaimer" style={{ padding: '18px 20px 0', lineHeight: 1.5, fontSize: 11 }}>

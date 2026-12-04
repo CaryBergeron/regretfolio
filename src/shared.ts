@@ -46,4 +46,15 @@ export type RegretRow = {
   assets: AssetId[];
 };
 
-export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string };
+export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean };
+
+export type AdminStats = {
+  users: { total: number; last24h: number; last7d: number; last30d: number; activated: number };
+  regrets: { total: number; totalCents: number; last7d: number };
+  active: { last7d: number; last30d: number };
+  plans: { pro: number; comped: number };
+  signupsByDay: { day: string; n: number }[];
+  recent: { email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null }[];
+  sources: { source: string; n: number }[];
+  categories: { category: string; n: number; cents: number }[];
+};

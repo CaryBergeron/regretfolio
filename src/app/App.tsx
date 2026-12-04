@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { LegalPage } from './pages/Legal';
+import { AdminPage } from './pages/Admin';
 import { LogPage } from './pages/Log';
 import { LoginPage } from './pages/Login';
 import { RegretsPage } from './pages/Regrets';
@@ -27,6 +28,7 @@ export function App() {
         <Route path="/log" element={<LogPage />} />
         <Route path="/regrets" element={<RegretsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/admin" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

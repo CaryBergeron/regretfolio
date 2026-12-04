@@ -8,6 +8,7 @@ export type Env = {
   DEV_MODE?: string;
   POSTHOG_KEY?: string;
   POSTHOG_HOST?: string;
+  ADMIN_EMAILS?: string;
 };
 
 export const isDev = (env: Env) => env.DEV_MODE === 'true';
