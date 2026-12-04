@@ -76,6 +76,12 @@ export type RegretRow = {
 export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean };
 
 export type AdminStats = {
+  shares: {
+    taps: { n: number; d7: number }; links: number; sharers: number;
+    previews: { n: number; d7: number }; previewedLinks: number; visits: { n: number; d7: number }; signups: number;
+    byChannel: { channel: string; n: number; completed: number }[];
+    previewsBy: { agent: string; n: number }[];
+  };
   users: { total: number; last24h: number; last7d: number; last30d: number; activated: number };
   regrets: { total: number; totalCents: number; worthCents: number; last7d: number };
   active: { last7d: number; last30d: number };

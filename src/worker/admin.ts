@@ -67,7 +67,24 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     days.push({ day, n: byDay.get(day) ?? 0 });
   }
 
+  const q = <T,>(sql: string) => db.prepare(sql).all<T>().then((r) => r.results);
+  const [tapRows, viewRows, shareCounts] = await Promise.all([
+    q<{ channel: string; n: number; d7: number; done: number }>(`SELECT channel, COUNT(*) n, SUM(created_at >= datetime('now','-7 days')) d7, COALESCE(SUM(completed),0) done FROM share_taps GROUP BY channel ORDER BY n DESC`),
+    q<{ kind: string; agent: string; n: number; d7: number }>(`SELECT kind, agent, COUNT(*) n, SUM(created_at >= datetime('now','-7 days')) d7 FROM share_views GROUP BY kind, agent ORDER BY n DESC`),
+    one(`SELECT (SELECT COUNT(*) FROM shares) links, (SELECT COUNT(DISTINCT user_id) FROM share_taps) sharers,
+                (SELECT COUNT(DISTINCT share_id) FROM share_views WHERE kind = 'preview') previewed,
+                (SELECT COUNT(*) FROM users WHERE utm_source = 'share_card') signups`),
+  ]);
+  const sum = (rows: { n: number; d7: number }[]) => ({ n: rows.reduce((s, r) => s + r.n, 0), d7: rows.reduce((s, r) => s + (r.d7 ?? 0), 0) });
+  const previews = viewRows.filter((r) => r.kind === 'preview'), visits = viewRows.filter((r) => r.kind === 'visit');
+
   return {
+    shares: {
+      taps: sum(tapRows), links: n(shareCounts, 'links'), sharers: n(shareCounts, 'sharers'),
+      previews: sum(previews), previewedLinks: n(shareCounts, 'previewed'), visits: sum(visits), signups: n(shareCounts, 'signups'),
+      byChannel: tapRows.map((r) => ({ channel: r.channel, n: r.n, completed: r.done })),
+      previewsBy: previews.map((r) => ({ agent: r.agent, n: r.n })),
+    },
     users: { total: n(total), last24h: n(d1), last7d: n(d7), last30d: n(d30), activated: n(activated) },
     regrets: { total: n(rTotal), totalCents: spentCents, worthCents, last7d: n(r7) },
     active: { last7d: n(active7), last30d: n(active30) },

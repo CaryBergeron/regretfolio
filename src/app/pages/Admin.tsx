@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { AdminStats } from '../../shared';
+import { PRO_PRICING, type AdminStats } from '../../shared';
 import { api, ApiError } from '../api';
 import { moneyShort } from '../format';
 
@@ -86,12 +86,35 @@ export function AdminPage() {
           Ready to paste: "RegretFolio users have logged {regrets.total.toLocaleString()} regrets totaling {moneyShort(regrets.totalCents)}. Invested instead, that would be {moneyShort(regrets.worthCents)} today (hypothetical, not investment advice)."
         </div>
 
+        <h2 className="admin-h">Sharing</h2>
+        <div className="stats">
+          <Stat label="Share taps" value={data.shares.taps.n} sub={`${data.shares.taps.d7} in 7 days · ${data.shares.sharers} people`} />
+          <Stat label="Actually posted" value={data.shares.previewedLinks} sub="links fetched by Facebook, iMessage, etc." />
+          <Stat label="Link clicks" value={data.shares.visits.n} sub={`${data.shares.visits.d7} in 7 days`} />
+          <Stat label="Signups from shares" value={data.shares.signups} sub={data.shares.visits.n ? `${Math.round((data.shares.signups / data.shares.visits.n) * 100)}% of clicks` : undefined} />
+        </div>
+        {(data.shares.byChannel.length > 0 || data.shares.previewsBy.length > 0) && (
+          <div className="admin-split" style={{ marginTop: 12 }}>
+            <div>
+              <div className="hint" style={{ marginBottom: 4 }}>Taps by button</div>
+              {data.shares.byChannel.map((c) => <div className="row" key={c.channel}><span className="grow">{CHANNEL_NAMES[c.channel] ?? c.channel}</span>{c.completed > 0 && <span className="muted">{c.completed} confirmed</span>}<b style={{ minWidth: 28, textAlign: 'right' }}>{c.n}</b></div>)}
+            </div>
+            <div>
+              <div className="hint" style={{ marginBottom: 4 }}>Link previews by app</div>
+              {data.shares.previewsBy.map((p) => <div className="row" key={p.agent}><span className="grow">{CHANNEL_NAMES[p.agent] ?? p.agent}</span><b>{p.n}</b></div>)}
+            </div>
+          </div>
+        )}
+        <div className="hint" style={{ marginTop: 8 }}>
+          A tap means the share window opened. "Actually posted" counts links that Facebook, iMessage, X and similar apps fetched to build a preview, which happens once the link is pasted into a post or chat. "Confirmed" means the phone's share sheet reported success.
+        </div>
+
         <h2 className="admin-h">Plans</h2>
         <div className="stats">
           <Stat label="Pro waitlist" value={plans.waitlist} sub={users.total ? `${Math.round((plans.waitlist / users.total) * 100)}% of users` : undefined} />
           <Stat label="Paying Pro" value={plans.pro} sub="Stripe not connected yet" />
           <Stat label="Comped Pro" value={plans.comped} />
-          <Stat label="MRR" value={moneyShort(plans.pro * 900)} sub="At $9/mo" />
+          <Stat label="MRR" value={moneyShort(Math.round(plans.pro * PRO_PRICING.monthly * 100))} sub={`At $${PRO_PRICING.monthly}/mo`} />
         </div>
       </section>
 
@@ -131,6 +154,12 @@ export function AdminPage() {
     </div>
   );
 }
+
+const CHANNEL_NAMES: Record<string, string> = {
+  facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', x: 'X', threads: 'Threads', whatsapp: 'WhatsApp',
+  reddit: 'Reddit', sms: 'Messages', email: 'Email', more: 'Share sheet', copy: 'Copy link', download: 'Download',
+  imessage: 'iMessage', slack: 'Slack', discord: 'Discord', linkedin: 'LinkedIn', telegram: 'Telegram', search: 'Search engines', other: 'Other bots',
+};
 
 function WaitlistCard({ data, onChange }: { data: AdminStats; onChange: () => void }) {
   const [size, setSize] = useState('20');

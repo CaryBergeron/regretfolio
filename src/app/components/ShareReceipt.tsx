@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData } from '../../shared';
 import { api } from '../api';
@@ -64,7 +64,8 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
   const r = receiptLines(data);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [link, setLink] = useState<{ key: string; url: string } | null>(null);
+  const [link, setLink] = useState<{ key: string; url: string; id: string } | null>(null);
+  const lastId = useRef<string | null>(null);
   const key = `${r.spent}|${r.worth}|${r.items.map((i) => i.label + i.value).join(',')}`;
 
   // Draw the card, upload it, and get a public link whose preview shows this receipt.
@@ -77,8 +78,8 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
       body: { card: portrait.toDataURL('image/png'), og: og.toDataURL('image/png'), worthCents: data.totals.worthCents },
     });
     track('share_card_created', { card_type: 'receipt' });
-    const next = { key, url: res.url };
-    setLink(next);
+    const next = { key, url: res.url, id: res.url.split('/r/')[1] };
+    setLink(next); lastId.current = next.id;
     return next;
   };
 
@@ -94,13 +95,14 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
     setBusy(true); setNote(null);
     // Web share pages must open inside the click, before any await, or the popup is blocked.
     const win = ch.web ? window.open('about:blank', '_blank', 'width=640,height=700') : null;
+    let completed = false;
     try {
       if (ch.id === 'download') {
         await download();
       } else if (ch.image) {
         // Instagram and TikTok take an image, not a link: hand over the file, or save it.
         const file = new File([await toBlob(await drawReceipt(r))], 'regretfolio-receipt.png', { type: 'image/png' });
-        if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+        if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); completed = true; }
         else { await download(); setNote(`Saved the image. Post it in ${ch.label} and put regretfolio.com in your caption.`); }
       } else if (ch.id === 'copy') {
         // Just the link: extra words make a pasted link turn into a web search.
@@ -113,13 +115,15 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
       } else {
         const l = await getLink();
         const url = l.url;
-        if (ch.id === 'more') await navigator.share({ title: 'My regret receipt', text, url });
+        if (ch.id === 'more') { await navigator.share({ title: 'My regret receipt', text, url }); completed = true; }
         else {
           const target = ch.href!(url, text);
           if (win) win.location.href = target; else window.location.href = target;
         }
       }
       track('share_card_shared', { channel: ch.id });
+      // Server-side count for the admin page; never blocks the share.
+      api('/share/tap', { method: 'POST', body: { channel: ch.id, shareId: ch.image || ch.id === 'download' ? null : lastId.current, completed } }).catch(() => {});
     } catch (e) {
       win?.close();
       if ((e as Error).name !== 'AbortError') setNote('Could not share right now. Try again.');

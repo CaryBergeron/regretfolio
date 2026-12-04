@@ -10,7 +10,7 @@ import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
-import { decodePng, newShareId, SHARE_ID, sharePage } from './share';
+import { decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage } from './share';
 
 type Vars = { userId: string };
 const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
@@ -326,6 +326,16 @@ app.post('/share', async (c) => {
   return c.json({ id, url: `${base}/r/${id}` });
 });
 
+// Count a share button tap. completed=true only when the phone's share sheet confirmed it.
+app.post('/share/tap', async (c) => {
+  const b = await c.req.json<{ channel?: string; shareId?: string; completed?: boolean }>().catch(() => ({} as never));
+  if (!SHARE_CHANNELS.includes(String(b.channel))) return c.json({ error: 'Bad channel' }, 400);
+  const shareId = typeof b.shareId === 'string' && SHARE_ID.test(b.shareId) ? b.shareId : null;
+  await c.env.DB.prepare('INSERT INTO share_taps (user_id, share_id, channel, completed) VALUES (?, ?, ?, ?)')
+    .bind(c.get('userId'), shareId, b.channel, b.completed ? 1 : null).run();
+  return c.json({ ok: true });
+});
+
 app.delete('/regrets/:id', async (c) => {
   const r = await c.env.DB.prepare('DELETE FROM regrets WHERE id = ? AND user_id = ?').bind(c.req.param('id'), c.get('userId')).run();
   if (!r.meta.changes) return c.json({ error: 'Not found' }, 404);
@@ -338,7 +348,7 @@ app.onError((err, c) => { console.error(err); return c.json({ error: 'Something 
 export default {
   fetch(req, env, ctx) {
     const m = new URL(req.url).pathname.match(/^\/r\/([^/]+)\/?$/);
-    if (m && req.method === 'GET') return sharePage(req, env, m[1]);
+    if (m && req.method === 'GET') return sharePage(req, env, m[1], ctx);
     return app.fetch(req, env, ctx);
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
