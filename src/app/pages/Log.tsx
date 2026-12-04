@@ -20,7 +20,8 @@ export function useLogRegret() {
   const { toast } = useApp();
   const navigate = useNavigate();
   return async (input: { amountCents: number; spentOn: string; category: string; note: string; mix: Mix; saveMix: boolean }) => {
-    await api('/regrets', { method: 'POST', body: input });
+    // Assets slid down to 0% are simply left out.
+    await api('/regrets', { method: 'POST', body: { ...input, mix: input.mix.filter((m) => m.pct > 0) } });
     toast(`Logged ${moneyShort(input.amountCents)}. The next one goes in the market.`);
     navigate('/', { state: { refresh: Date.now() } });
   };
@@ -46,7 +47,7 @@ export function LogPage() {
   const touch = typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const cents = parseDollars(amount);
   const total = mix.reduce((s, m) => s + m.pct, 0);
-  const mixOk = total === 100 && mix.every((m) => m.pct > 0);
+  const mixOk = total === 100 && mix.some((m) => m.pct > 0);
   const backdated = date < todayLocal();
 
   // Show what a backdated purchase would be worth now.
@@ -54,7 +55,7 @@ export function LogPage() {
     setPreview(null);
     if (!cents || !mixOk || !backdated) return;
     const t = window.setTimeout(() => {
-      api<{ worthCents: number }>('/preview', { method: 'POST', body: { amountCents: cents, spentOn: date, mix } })
+      api<{ worthCents: number }>('/preview', { method: 'POST', body: { amountCents: cents, spentOn: date, mix: mix.filter((m) => m.pct > 0) } })
         .then((r) => setPreview(r.worthCents)).catch(() => {});
     }, 400);
     return () => window.clearTimeout(t);
@@ -156,7 +157,7 @@ export function LogPage() {
                   {mix.length > 1 && (
                     <>
                       <label className="sr-only" htmlFor={`pct-${i}`}>{assetLabel(m.asset)} percent</label>
-                      <input id={`pct-${i}`} type="range" min={1} max={100 - (mix.length - 1)} value={m.pct}
+                      <input id={`pct-${i}`} type="range" min={0} max={100} value={m.pct}
                         onChange={(e) => setMix(rebalance(mix, i, Number(e.target.value)))} />
                     </>
                   )}
