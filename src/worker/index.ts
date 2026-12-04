@@ -110,10 +110,20 @@ function parseMix(raw: unknown): Mix | null {
 }
 
 app.get('/me', async (c) => {
-  const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan FROM users WHERE id = ?')
-    .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string }>();
+  const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan, pro_waitlist_at FROM users WHERE id = ?')
+    .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string; pro_waitlist_at: string | null }>();
   if (!u) return c.json({ error: 'Not signed in' }, 401);
-  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined });
+  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined, proWaitlist: !!u.pro_waitlist_at });
+});
+
+app.post('/me/waitlist', async (c) => {
+  const body = await c.req.json<{ join?: boolean }>().catch(() => ({} as { join?: boolean }));
+  const join = body.join !== false;
+  await c.env.DB.prepare(join
+    ? "UPDATE users SET pro_waitlist_at = COALESCE(pro_waitlist_at, datetime('now')) WHERE id = ?"
+    : 'UPDATE users SET pro_waitlist_at = NULL WHERE id = ?').bind(c.get('userId')).run();
+  c.executionCtx.waitUntil(track(c.env, c.get('userId'), join ? 'pro_waitlist_joined' : 'pro_waitlist_left', { source: 'app' }));
+  return c.json({ ok: true, waitlist: join });
 });
 
 app.patch('/me', async (c) => {

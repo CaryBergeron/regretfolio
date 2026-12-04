@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Back } from '../components/Icons';
 import { useApp } from '../state';
+import { ProWaitlist } from '../components/ProWaitlist';
 
 export function SettingsPage() {
   const { me, setTheme, refreshMe, toast } = useApp();
@@ -31,9 +32,9 @@ export function SettingsPage() {
         <h1 style={{ fontSize: 20, fontWeight: 800, paddingLeft: 12 }}>Settings</h1>
       </div>
 
-      <div style={{ margin: '10px 20px 0', padding: 16, borderRadius: 16, background: 'var(--surface)' }}>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>Free plan</div>
-        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>Pro is coming soon: the weekly regret report, full history and unlimited share cards.</div>
+      <div style={{ margin: '10px 20px 0' }}>
+        <div className="muted" style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>You're on the free plan</div>
+        <ProWaitlist compact />
       </div>
 
       <div className="muted" style={{ padding: '20px 20px 8px', fontSize: 13, fontWeight: 600 }}>Appearance</div>

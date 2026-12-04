@@ -198,3 +198,7 @@ main.content { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding:
 .subbox { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--surface); }
 .sub-row { display: flex; gap: 10px; }
 .subbox .input { background: var(--bg); }
+.pro-card { flex-direction: column; align-items: stretch; gap: 10px; }
+.perks { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.perks li { margin-bottom: 4px; }
+.waitlist-done { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700; color: var(--accent); }

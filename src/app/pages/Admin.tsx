@@ -87,7 +87,16 @@ export function AdminPage() {
         </div>
 
         <h2 className="admin-h">Plans</h2>
+        {data.waitlistEmails.length > 0 && (
+          <button className="link-btn" style={{ marginBottom: 10 }} onClick={() => {
+            const csv = 'email,joined_utc\n' + data.waitlistEmails.map((w) => `${w.email},${w.joined}`).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+            a.download = 'regretfolio-pro-waitlist.csv'; a.click();
+          }}>Download waitlist CSV ({data.waitlistEmails.length})</button>
+        )}
         <div className="stats">
+          <Stat label="Pro waitlist" value={plans.waitlist} sub={users.total ? `${Math.round((plans.waitlist / users.total) * 100)}% of users` : undefined} />
           <Stat label="Paying Pro" value={plans.pro} sub="Stripe not connected yet" />
           <Stat label="Comped Pro" value={plans.comped} />
           <Stat label="MRR" value={moneyShort(plans.pro * 900)} sub="At $9/mo" />
@@ -102,7 +111,7 @@ export function AdminPage() {
             <tbody>
               {data.recent.map((u) => (
                 <tr key={u.email}>
-                  <td className="email">{u.email}{u.plan !== 'free' && <span className="pill">{u.plan}</span>}</td>
+                  <td className="email">{u.email}{u.plan !== 'free' && <span className="pill">{u.plan}</span>}{u.waitlist && <span className="pill">waitlist</span>}</td>
                   <td>{when(u.createdAt)}</td>
                   <td>{u.regrets}</td>
                   <td>{when(u.lastRegret)}</td>

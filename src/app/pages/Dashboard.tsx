@@ -5,6 +5,7 @@ import { api } from '../api';
 import { track } from '../analytics';
 import { useApp } from '../state';
 import { HypotheticalBanner } from '../components/Disclaimer';
+import { ProWaitlist } from '../components/ProWaitlist';
 import { GapChart } from '../components/GapChart';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { Flame } from '../components/Icons';
@@ -109,12 +110,7 @@ export function Dashboard() {
           })}
         </section>
         <div className="upsell-wrap" style={{ padding: '0 16px' }}>
-          <div className="upsell">
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14, fontWeight: 700 }}>Weekly regret report</div>
-              <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>Coming soon with Pro: emails, full history, unlimited cards</div>
-            </div>
-          </div>
+          <ProWaitlist />
         </div>
       </aside>
     </div>

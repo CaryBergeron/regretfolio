@@ -19,6 +19,8 @@ const ALLOWED: Record<string, string[]> = {
   subscription_canceled: ['plan_interval', 'months_active'],
   referral_reward_granted: ['rewards_total'],
   pwa_installed: [],
+  pro_waitlist_joined: ['source'],
+  pro_waitlist_left: ['source'],
   weekly_email_clicked: ['email_type']
 };
 

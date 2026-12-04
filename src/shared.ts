@@ -73,15 +73,16 @@ export type RegretRow = {
   totalSpentCents: number;
 };
 
-export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean };
+export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean };
 
 export type AdminStats = {
   users: { total: number; last24h: number; last7d: number; last30d: number; activated: number };
   regrets: { total: number; totalCents: number; worthCents: number; last7d: number };
   active: { last7d: number; last30d: number };
-  plans: { pro: number; comped: number };
+  plans: { pro: number; comped: number; waitlist: number };
+  waitlistEmails: { email: string; joined: string }[];
   signupsByDay: { day: string; n: number }[];
-  recent: { email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null }[];
+  recent: { email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
   sources: { source: string; n: number }[];
   categories: { category: string; n: number; cents: number }[];
 };
