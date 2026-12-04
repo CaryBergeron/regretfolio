@@ -36,7 +36,7 @@ Worker › **Settings › Domains & Routes › Add › Custom domain** › `regr
 ## 6. Optional: analytics
 
 - **Traffic:** Cloudflare › regretfolio.com › **Web Analytics** › enable (no code needed).
-- **Product events:** create a PostHog project (US cloud), then add its public project key (starts with `phc_`) as a Text variable `POSTHOG_KEY` under the Worker's Settings › Variables and Secrets.
+- **Product events:** create a PostHog project (US cloud), then put its public project key (starts with `phc_`) in `POSTHOG_KEY` in `wrangler.jsonc`.
 - **Admin page:** add a Text variable `ADMIN_EMAILS` with your email (comma-separate several). Then open regretfolio.com/admin, or Settings › Admin dashboard.
 
 ## 7. Try it

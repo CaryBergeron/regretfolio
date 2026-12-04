@@ -25,10 +25,12 @@
   "vars": {
     "APP_URL": "https://regretfolio.com",
     "EMAIL_FROM": "RegretFolio <login@regretfolio.com>",
+    // PostHog project key is public by design (same key a browser snippet would expose).
+    "POSTHOG_KEY": "phc_oChVTGB4vEQfRmfmXqvD6axqw7Uc5X9TNCC3dbBhXqtW",
     "POSTHOG_HOST": "https://us.i.posthog.com"
   }
   // Secrets (set in the Cloudflare dashboard or with `npx wrangler secret put`):
   //   TIINGO_API_KEY, RESEND_API_KEY
   // Plain-text variables set in the dashboard (kept on deploy by keep_vars):
-  //   ADMIN_EMAILS (comma-separated, who can open /admin), POSTHOG_KEY (public phc_ key; empty = analytics off)
+  //   ADMIN_EMAILS (comma-separated, who can open /admin)
 }
