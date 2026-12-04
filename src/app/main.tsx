@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import './analytics';
+import './components/InstallPrompt';
 import { App } from './App';
 import { AppProvider } from './state';
 import './styles.css';

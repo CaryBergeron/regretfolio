@@ -6,6 +6,7 @@ import { track } from '../analytics';
 import { useApp } from '../state';
 import { Hypothetical } from '../components/Disclaimer';
 import { GapChart } from '../components/GapChart';
+import { InstallPrompt } from '../components/InstallPrompt';
 import { Flame } from '../components/Icons';
 import { assetName, money, moneyShort, pct, pctText, shortDate, signedMoney } from '../format';
 import { QuickLogCard } from './Log';
@@ -43,6 +44,8 @@ export function Dashboard() {
   const gapPct = pct(totals.worthCents, totals.spentCents);
 
   return (
+    <>
+    <InstallPrompt />
     <div className="dash">
       <div className="col">
         <section className="card" style={{ paddingBottom: 12 }}>
@@ -115,6 +118,7 @@ export function Dashboard() {
         </div>
       </aside>
     </div>
+    </>
   );
 }
 
