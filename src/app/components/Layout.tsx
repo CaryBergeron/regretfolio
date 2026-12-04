@@ -39,7 +39,7 @@ export function Layout() {
         </div>
       </header>
       <main className="content"><Outlet /></main>
-      <Footer />
+      <Footer cta={!!me} />
       {!onLog && <nav className="bottomnav mobile-only" aria-label="Main">
         <NavLink to="/" end className="icon-btn" aria-label="Home"><Home /></NavLink>
         <Link to="/log" className="btn btn-primary"><Plus />Log a regret</Link>

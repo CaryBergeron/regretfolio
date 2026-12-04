@@ -1,12 +1,27 @@
 import { Link } from 'react-router-dom';
+import { Logo } from './Icons';
+import { ShareCta } from './ShareReceipt';
 
 // Shown in the footer of every page.
-export function Footer() {
+export function Footer({ cta = false }: { cta?: boolean }) {
   return (
     <footer className="footer">
-      RegretFolio shows hypothetical returns for entertainment and education only. Not investment advice. Past performance does not predict future results.
-      {' '}<Link to="/disclaimer">Learn more</Link>
-      {' · '}<Link to="/terms">Terms</Link>{' · '}<Link to="/privacy">Privacy</Link>
+      <div className="footer-top">
+        <div>
+          <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link>
+          <div className="footer-tag">See what your regrets are worth.</div>
+        </div>
+        <nav className="footer-links" aria-label="Footer">
+          <Link to="/pro">Pro</Link>
+          <Link to="/disclaimer">Disclaimer</Link>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <a href="mailto:hello@regretfolio.com">Contact</a>
+        </nav>
+      </div>
+      {cta && <ShareCta />}
+      <p>RegretFolio shows hypothetical returns for entertainment and education only. Not investment advice. Past performance does not predict future results.</p>
+      <div>© {new Date().getFullYear()} RegretFolio LLC</div>
     </footer>
   );
 }

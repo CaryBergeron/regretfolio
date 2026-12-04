@@ -11,6 +11,7 @@ import { InstallPrompt } from '../components/InstallPrompt';
 import { Flame } from '../components/Icons';
 import { assetName, money, moneyShort, pct, pctText, shortDate, signedMoney } from '../format';
 import { QuickLogCard } from './Log';
+import { ShareReceipt } from '../components/ShareReceipt';
 import { RegretList } from './Regrets';
 
 const RANGES = ['1W', '1M', '3M', '1Y', 'ALL'];
@@ -35,6 +36,10 @@ export function Dashboard() {
     api<DashboardData>(`/dashboard?range=${range}`).then((d) => live && setData(d)).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [range, location.state]);
+
+  useEffect(() => {
+    if (data && location.hash === '#share') setTimeout(() => document.getElementById('share')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }, [data, location.hash]);
 
   if (error) return <div className="card error">{error}</div>;
   if (!data) return <div className="card"><div className="skeleton" style={{ height: 220 }} /></div>;
@@ -96,6 +101,7 @@ export function Dashboard() {
       <aside className="col">
         <div className="desktop-only" style={{ display: 'block' }}><QuickLogCard /></div>
         <div className="divider" />
+        <ShareReceipt data={data} />
         <section className="card">
           <div className="section-head"><h2>Shadow portfolio</h2><span className="muted" style={{ fontSize: 13 }}>spent → worth</span></div>
           {data.assets.map((a) => {
