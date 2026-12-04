@@ -33,12 +33,12 @@ export function LoginPage() {
   return (
     <div className="shell">
       <header className="topbar"><div className="topbar-inner">
-        <Link to="/" className="brand"><Logo />RegretFolio</Link><div className="spacer" /><ThemeToggle />
+        <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link><div className="spacer" /><ThemeToggle />
       </div></header>
       <main className="center-page" style={{ flex: 1 }}>
         {!sent ? (
           <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <h1 className="big-title">See what your regrets would be worth.</h1>
+            <h1 className="big-title">See what your regrets are worth.</h1>
             <p className="lead" style={{ margin: 0 }}>Log the stuff you wish you hadn't bought. We'll show what that money would be worth in Bitcoin, NVIDIA, the S&amp;P 500 and more.</p>
             <div className="field" style={{ marginTop: 8 }}>
               <label htmlFor="email">Email</label>

@@ -2,9 +2,11 @@ type P = { size?: number };
 const base = (size: number) => ({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true });
 
 export const Logo = ({ size = 22 }: P) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="2" y="2" width="20" height="20" rx="6" fill="var(--accent)" />
-    <path d="M7 15l3-3 2.5 2.5L17 9" stroke="var(--on-accent)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+    <rect width="100" height="100" rx="22" fill="var(--accent)" />
+    <path d="M28 16h44v62l-5.5 6-5.5-6-5.5 6-5.5-6-5.5 6-5.5-6-5.5 6-5.5-6z" fill="var(--on-accent)" />
+    <path d="M37 28h20M37 36h13" stroke="var(--accent)" strokeOpacity=".3" strokeWidth="4.5" strokeLinecap="round" />
+    <path d="M37 66l9.5-9.5 6.5 5.5 11-12.5M56 49.5h8v8" stroke="var(--accent)" strokeWidth="6.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 export const Sun = ({ size = 20 }: P) => (<svg {...base(size)}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>);

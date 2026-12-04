@@ -27,7 +27,7 @@ export function LegalPage({ kind }: { kind: LegalKind }) {
   return (
     <div className="shell">
       <header className="topbar"><div className="topbar-inner">
-        <Link to="/" className="brand"><Logo />RegretFolio</Link><div className="spacer" /><ThemeToggle />
+        <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link><div className="spacer" /><ThemeToggle />
       </div></header>
       <main className="legal" style={{ flex: 1 }}>
         <nav className="legal-nav" aria-label="Legal pages">
