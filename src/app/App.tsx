@@ -1,3 +1,4 @@
+import { SharePage } from './pages/Share';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
@@ -26,6 +27,9 @@ export function App() {
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/disclaimer" element={<LegalPage kind="disclaimer" />} />
       {/* Public sales page: inside the app layout when signed in, standalone otherwise. */}
+      <Route path="/r/:id" element={loading ? null : me ? <Layout /> : <PublicShell />}>
+        <Route index element={<SharePage />} />
+      </Route>
       <Route path="/pro" element={loading ? null : me ? <Layout /> : <PublicShell />}>
         <Route index element={<ProPage />} />
       </Route>

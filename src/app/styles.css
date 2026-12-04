@@ -261,3 +261,9 @@ main.content { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding:
 .share-cta:hover { border-color: var(--accent); }
 .share-cta svg { flex: none; }
 .receipt-well { background: var(--surface); border-radius: 12px; padding: 16px 16px 24px; }
+
+/* Public share page */
+.share-page { max-width: 520px; margin: 0 auto; padding: 24px 16px 48px; text-align: center; display: grid; gap: 14px; justify-items: center; }
+.share-page h1 { font-size: 28px; margin: 0; }
+.share-page p { margin: 0; }
+.share-img { width: 100%; max-width: 420px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }

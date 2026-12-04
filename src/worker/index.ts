@@ -10,6 +10,7 @@ import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
+import { decodePng, newShareId, SHARE_ID, sharePage } from './share';
 
 type Vars = { userId: string };
 const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
@@ -77,6 +78,17 @@ app.post('/track', async (c) => {
 });
 
 app.post('/auth/logout', async (c) => { await endSession(c); return c.json({ ok: true }); });
+
+// Public share images (no sign-in): the card itself and the 1200x630 link preview.
+app.get('/share/:id/:kind', async (c) => {
+  const id = c.req.param('id'), kind = c.req.param('kind');
+  if (!SHARE_ID.test(id) || (kind !== 'og.png' && kind !== 'card.png')) return c.json({ error: 'Not found' }, 404);
+  const col = kind === 'og.png' ? 'og_png' : 'card_png';
+  const row = await c.env.DB.prepare(`SELECT ${col} AS png FROM shares WHERE id = ?`).bind(id).first<{ png: ArrayBuffer | number[] }>();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  const bytes = row.png instanceof ArrayBuffer ? new Uint8Array(row.png) : new Uint8Array(row.png);
+  return new Response(bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+});
 
 // Everything below needs a signed-in user.
 app.use('*', async (c, next) => {
@@ -298,6 +310,22 @@ app.post('/regrets', async (c) => {
   return c.json({ id }, 201);
 });
 
+// Save a receipt image and return a public share link with its own preview image.
+app.post('/share', async (c) => {
+  const body = await c.req.json<{ card?: string; og?: string; worthCents?: number }>().catch(() => ({} as never));
+  const card = decodePng(body.card), og = decodePng(body.og);
+  if (!card || !og) return c.json({ error: 'Bad image.' }, 400);
+  const uid = c.get('userId');
+  const n = (await c.env.DB.prepare("SELECT COUNT(*) n FROM shares WHERE user_id = ? AND created_at > datetime('now', '-1 day')").bind(uid).first<{ n: number }>())?.n ?? 0;
+  if (n >= 30) return c.json({ error: 'Too many shares today. Try again tomorrow.' }, 429);
+  const id = newShareId();
+  const worth = Math.max(0, Math.round(Number(body.worthCents) || 0));
+  await c.env.DB.prepare('INSERT INTO shares (id, user_id, worth_cents, card_png, og_png) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, uid, worth, card, og).run();
+  const base = isDev(c.env) ? new URL(c.req.url).origin : c.env.APP_URL;
+  return c.json({ id, url: `${base}/r/${id}` });
+});
+
 app.delete('/regrets/:id', async (c) => {
   const r = await c.env.DB.prepare('DELETE FROM regrets WHERE id = ? AND user_id = ?').bind(c.req.param('id'), c.get('userId')).run();
   if (!r.meta.changes) return c.json({ error: 'Not found' }, 404);
@@ -308,7 +336,11 @@ app.delete('/regrets/:id', async (c) => {
 app.onError((err, c) => { console.error(err); return c.json({ error: 'Something went wrong.' }, 500); });
 
 export default {
-  fetch: app.fetch,
+  fetch(req, env, ctx) {
+    const m = new URL(req.url).pathname.match(/^\/r\/([^/]+)\/?$/);
+    if (m && req.method === 'GET') return sharePage(req, env, m[1]);
+    return app.fetch(req, env, ctx);
+  },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(refreshAll(env));
     // Clean up expired login tokens and sessions.

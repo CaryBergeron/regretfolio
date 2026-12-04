@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData } from '../../shared';
+import { api } from '../api';
 import { track } from '../analytics';
 import { assetName, money, signedMoney } from '../format';
 import { Logo } from './Icons';
@@ -9,7 +10,6 @@ import { Logo } from './Icons';
 // (portrait size works for Instagram, TikTok, Threads, X and Facebook).
 
 const SITE = 'regretfolio.com';
-const SHARE_URL = 'https://regretfolio.com/?utm_source=share_card&utm_medium=social&utm_campaign=receipt';
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 type Line = { label: string; value: string };
@@ -35,26 +35,55 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
   const r = receiptLines(data);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [link, setLink] = useState<{ key: string; url: string } | null>(null);
+  const key = `${r.spent}|${r.worth}|${r.items.map((i) => i.label + i.value).join(',')}`;
 
-  const run = async (mode: 'share' | 'download') => {
+  // Draw the card, upload it, and get a public link whose preview shows this receipt.
+  const getLink = async () => {
+    if (link && link.key === key) return link;
+    const portrait = await drawReceipt(r);
+    const og = drawPreview(portrait, r);
+    const res = await api<{ url: string }>('/share', {
+      method: 'POST',
+      body: { card: portrait.toDataURL('image/png'), og: og.toDataURL('image/png'), worthCents: data.totals.worthCents },
+    });
+    track('share_card_created', { card_type: 'receipt' });
+    const next = { key, url: `${res.url}?utm_source=share_card&utm_medium=social&utm_campaign=receipt` };
+    setLink(next);
+    return next;
+  };
+
+  const run = async (mode: 'share' | 'facebook' | 'copy' | 'download') => {
     setBusy(true); setNote(null);
+    // Facebook's share window must open inside the click, before any await, or it's blocked.
+    const fb = mode === 'facebook' ? window.open('about:blank', '_blank', 'width=640,height=640') : null;
     try {
-      const blob = await drawReceipt(r);
-      track('share_card_created', { card_type: 'receipt' });
-      const file = new File([blob], 'regretfolio-receipt.png', { type: 'image/png' });
-      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (mode === 'share' && nav.share && nav.canShare?.({ files: [file] })) {
-        await nav.share({ files: [file], text: `My regrets would be worth ${r.worth}. See what yours are worth: ${SHARE_URL}` });
-        track('share_card_shared', { channel: 'native' });
-      } else {
-        const url = URL.createObjectURL(blob);
+      if (mode === 'download') {
+        const url = URL.createObjectURL(await toBlob(await drawReceipt(r)));
         const a = document.createElement('a'); a.href = url; a.download = 'regretfolio-receipt.png'; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
         track('share_card_shared', { channel: 'download' });
-        if (mode === 'share') setNote('Saved the image. Post it anywhere.');
+        return;
       }
+      const l = await getLink();
+      const text = `My regrets would be worth ${r.worth}. See what yours are worth:`;
+      if (mode === 'facebook') {
+        const u = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(l.url)}`;
+        if (fb) fb.location.href = u; else window.open(u, '_blank');
+        track('share_card_shared', { channel: 'facebook' });
+        return;
+      }
+      if (mode === 'share' && navigator.share) {
+        await navigator.share({ title: 'My regret receipt', text, url: l.url });
+        track('share_card_shared', { channel: 'native' });
+        return;
+      }
+      await navigator.clipboard.writeText(`${text} ${l.url}`);
+      setNote('Link copied. Paste it into any post and your receipt shows up as the preview.');
+      track('share_card_shared', { channel: 'copy' });
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setNote('Could not make the image. Try again.');
+      fb?.close();
+      if ((e as Error).name !== 'AbortError') setNote('Could not make your share link. Try again.');
     } finally { setBusy(false); }
   };
 
@@ -74,10 +103,13 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
         <div className="receipt-dash" />
         <div className="receipt-c sm">Hypothetical. Not investment advice.<br />{SITE}</div>
       </div></div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-        <button className="btn btn-primary" style={{ flex: 1 }} disabled={busy} onClick={() => run('share')}>Share</button>
-        <button className="btn" style={{ flex: 1 }} disabled={busy} onClick={() => run('download')}>Download image</button>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 18 }}>
+        <button className="btn btn-primary" disabled={busy} onClick={() => run('share')}>Share</button>
+        <button className="btn" disabled={busy} onClick={() => run('facebook')}>Facebook</button>
+        <button className="btn" disabled={busy} onClick={() => run('copy')}>Copy link</button>
+        <button className="btn" disabled={busy} onClick={() => run('download')}>Download image</button>
       </div>
+      <div className="disclaimer" style={{ marginTop: 8 }}>Sharing makes a public link showing this receipt (no name or email).</div>
       {note && <div className="disclaimer" style={{ marginTop: 8 }}>{note}</div>}
     </section>
   );
@@ -95,7 +127,7 @@ export function ShareCta() {
 
 const REC = 'M28 16h44v62l-5.5 6-5.5-6-5.5 6-5.5-6-5.5 6-5.5-6-5.5 6-5.5-6z';
 
-async function drawReceipt(r: ReturnType<typeof receiptLines>): Promise<Blob> {
+async function drawReceipt(r: ReturnType<typeof receiptLines>): Promise<HTMLCanvasElement> {
   await document.fonts.ready;
   const W = 1080, H = 1350, c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -154,5 +186,33 @@ async function drawReceipt(r: ReturnType<typeof receiptLines>): Promise<Blob> {
   center(SITE, urlY, `700 28px ${MONO}`, ink);
   center('See what your regrets are worth.', y1 + 22 + 80, '700 40px Inter, system-ui, sans-serif', '#fff');
 
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
+  return c;
+}
+
+const toBlob = (c: HTMLCanvasElement) =>
+  new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
+
+// 1200x630 link-preview image (what Facebook, X and iMessage show): headline on the
+// left, the receipt on the right.
+function drawPreview(portrait: HTMLCanvasElement, r: ReturnType<typeof receiptLines>) {
+  const W = 1200, H = 630, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#087F50'; g.fillRect(0, 0, W, H);
+  const ph = H, pw = Math.round(portrait.width * (ph / portrait.height));
+  g.drawImage(portrait, W - pw - 20, 0, pw, ph);
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  g.font = '600 34px Inter, system-ui, sans-serif'; g.globalAlpha = 0.85;
+  g.fillText('My regrets would be worth', 64, 210);
+  g.globalAlpha = 1;
+  let size = 96; g.font = `800 ${size}px Inter, system-ui, sans-serif`;
+  while (g.measureText(r.worth).width > 560 && size > 48) { size -= 4; g.font = `800 ${size}px Inter, system-ui, sans-serif`; }
+  g.fillText(r.worth, 64, 210 + size + 10);
+  g.font = '500 30px Inter, system-ui, sans-serif'; g.globalAlpha = 0.85;
+  g.fillText(`if I'd invested ${r.spent} instead.`, 64, 210 + size + 64);
+  g.globalAlpha = 1; g.font = '700 32px Inter, system-ui, sans-serif';
+  g.fillText('What are yours worth? regretfolio.com', 64, 540);
+  g.font = '500 20px Inter, system-ui, sans-serif'; g.globalAlpha = 0.7;
+  g.fillText('Hypothetical. Not investment advice.', 64, 580);
+  return c;
 }
