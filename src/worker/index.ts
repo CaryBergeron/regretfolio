@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { ASSET_IDS, CATEGORIES, type AssetId, type Mix } from '../shared';
 import { CLIENT_EVENTS, countBucket, track } from './analytics';
 import {
-  cleanAttribution, consumeLoginToken, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
+  cleanAttribution, consumeLoginToken, sha256, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
 } from './auth';
 import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
@@ -39,7 +39,12 @@ app.post('/auth/request', async (c) => {
   const base = isDev(c.env) ? new URL(c.req.url).origin : c.env.APP_URL;
   const link = `${base}/api/auth/verify?token=${encodeURIComponent(token)}`;
   try { await sendLoginEmail(c.env, email, link); }
-  catch (e) { console.error(e); return c.json({ error: "We couldn't send the email. Try again shortly." }, 502); }
+  catch (e) {
+    console.error(e);
+    // A failed send shouldn't count toward the rate limit.
+    await c.env.DB.prepare('DELETE FROM login_tokens WHERE token_hash = ?').bind(await sha256(token)).run();
+    return c.json({ error: "We couldn't send the email. Try again shortly." }, 502);
+  }
   return c.json({ ok: true, ...(isDev(c.env) && !c.env.RESEND_API_KEY ? { devLink: link } : {}) });
 });
 
