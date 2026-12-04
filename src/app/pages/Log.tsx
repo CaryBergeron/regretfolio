@@ -4,6 +4,7 @@ import { ASSETS, CATEGORIES, type AssetId, type Mix } from '../../shared';
 import { api } from '../api';
 import { Hypothetical } from '../components/Disclaimer';
 import { Chevron, Close, Trash } from '../components/Icons';
+import { rebalance } from '../mix';
 import { assetLabel, money, moneyShort, parseDollars, pct, pctText, shortDate, todayLocal } from '../format';
 import { useApp } from '../state';
 
@@ -155,8 +156,8 @@ export function LogPage() {
                   {mix.length > 1 && (
                     <>
                       <label className="sr-only" htmlFor={`pct-${i}`}>{assetLabel(m.asset)} percent</label>
-                      <input id={`pct-${i}`} type="range" min={1} max={100} value={m.pct}
-                        onChange={(e) => setMix(mix.map((x, j) => (j === i ? { ...x, pct: Number(e.target.value) } : x)))} />
+                      <input id={`pct-${i}`} type="range" min={1} max={100 - (mix.length - 1)} value={m.pct}
+                        onChange={(e) => setMix(rebalance(mix, i, Number(e.target.value)))} />
                     </>
                   )}
                 </div>
