@@ -21,6 +21,7 @@ export function App() {
       <Route path="/login" element={!loading && me ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/terms" element={<LegalPage kind="terms" />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+      <Route path="/disclaimer" element={<LegalPage kind="disclaimer" />} />
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/log" element={<LogPage />} />

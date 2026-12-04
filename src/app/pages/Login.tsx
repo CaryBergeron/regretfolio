@@ -12,12 +12,15 @@ export function LoginPage() {
   const [sent, setSent] = useState(false);
   const [devLink, setDevLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(() => { try { return localStorage.getItem('rf-agreed') === '1'; } catch { return false; } });
   const [error, setError] = useState<string | null>(params.get('error') === 'expired' ? 'That link expired or was already used. Send a new one.' : null);
 
   useEffect(() => { track('landing_viewed', { ...attribution(), platform: platform() }); }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!agreed) { setError('Please check the box to agree before continuing.'); return; }
+    try { localStorage.setItem('rf-agreed', '1'); } catch { /* private mode */ }
     setBusy(true); setError(null);
     try {
       const r = await api<{ ok: true; devLink?: string }>('/auth/request', { method: 'POST', body: { email, attribution: attribution() } });
@@ -42,6 +45,10 @@ export function LoginPage() {
               <input id="email" className="input" type="email" autoComplete="email" required placeholder="you@example.com"
                 value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
+            <label className="agree">
+              <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+              <span>I understand RegretFolio shows hypothetical returns for entertainment and education, is not investment advice, and I agree to the <Link to="/terms">Terms of Service</Link> and <Link to="/privacy">Privacy Policy</Link>.</span>
+            </label>
             {error && <div className="error" role="alert">{error}</div>}
             <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in link'}</button>
             <div className="hint">No password needed. New here? This creates your account.</div>

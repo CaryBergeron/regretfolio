@@ -4,7 +4,7 @@ import type { DashboardData } from '../../shared';
 import { api } from '../api';
 import { track } from '../analytics';
 import { useApp } from '../state';
-import { Hypothetical } from '../components/Disclaimer';
+import { HypotheticalBanner } from '../components/Disclaimer';
 import { GapChart } from '../components/GapChart';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { Flame } from '../components/Icons';
@@ -80,9 +80,9 @@ export function Dashboard() {
           <div className="legend" style={{ marginTop: 10 }}>
             <span><span style={{ width: 14, height: 3, background: 'var(--accent)', borderRadius: 2 }} />If invested</span>
             <span><span style={{ width: 14, borderTop: '2px dashed var(--muted)' }} />What you spent</span>
-            <Hypothetical style={{ marginLeft: 'auto' }} />
           </div>
           {data.pricesAsOf && <div className="hint" style={{ marginTop: 6 }}>Prices as of {shortDate(data.pricesAsOf)} close.</div>}
+          <HypotheticalBanner style={{ marginTop: 12 }} />
         </section>
 
         <div className="divider" />
