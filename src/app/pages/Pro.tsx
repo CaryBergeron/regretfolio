@@ -11,9 +11,11 @@ const COMPARE: [string, boolean | string, boolean | string][] = [
   ['Log unlimited regrets', true, true],
   ['14 starter investments: stocks, index funds, crypto, bonds, savings', true, true],
   ['Subscriptions counted month by month', true, true],
+  ['Unlimited share cards and links', true, true],
   ['Any US stock, ETF or major coin', false, true],
+  ['Recurring habits (daily or weekly) that compound automatically', false, true],
+  ['Milestone alerts by email', false, true],
   ['Weekly regret report by email', false, true],
-  ['Share cards', '3 a month', 'Unlimited'],
   ['Early access to new features', false, true],
 ];
 
@@ -49,7 +51,7 @@ export function ProPage() {
       <section className="pro-hero">
         <span className="pill">Pro · coming soon</span>
         <h1>Find out what every regret really cost you.</h1>
-        <p className="lead">Pro turns RegretFolio into a weekly reality check: any stock or coin you can think of, a report in your inbox every week, and unlimited cards to share the damage.</p>
+        <p className="lead">Pro turns RegretFolio into a running tally of your habits: any stock or coin you can think of, daily and weekly habits that add up on their own, alerts when a regret hits a milestone, and a report in your inbox every week.</p>
       </section>
 
       <section className="pro-grid">
@@ -71,8 +73,14 @@ export function ProPage() {
         <div className="card pro-feature">
           <h2>Any stock, ETF or coin</h2>
           <p className="muted">Wish that DoorDash order had gone into Costco? Or that concert into Dogecoin? Search any US stock, ETF or major cryptocurrency, not just the starter list.</p>
-          <h2 style={{ marginTop: 18 }}>Unlimited share cards</h2>
-          <p className="muted">Post your worst regrets as receipt-style cards. Free accounts get 3 a month.</p>
+        </div>
+        <div className="card pro-feature">
+          <h2>Recurring habits</h2>
+          <p className="muted">Log it once: "$6 coffee every weekday since 2021" or "DoorDash every Friday." Every purchase is counted and invested on its own day, so the habit compounds automatically. (Monthly subscriptions stay free.)</p>
+        </div>
+        <div className="card pro-feature">
+          <h2>Milestone alerts</h2>
+          <p className="muted">Get an email when a regret crosses a line, like "Your 2022 DoorDash habit just passed $5,000 in NVDA." Pick the amounts you care about.</p>
         </div>
       </section>
 

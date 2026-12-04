@@ -7,7 +7,8 @@ import { useApp } from '../state';
 const PERKS = [
   'A weekly email: what your regrets "earned" this week and your best and worst calls',
   'Any stock, ETF or coin, not just the starter list',
-  'Full history and unlimited share cards',
+  'Daily and weekly habits that compound automatically, like coffee every weekday',
+  'Alerts when a regret passes a milestone you pick',
 ];
 
 // Pro teaser with a one-tap waitlist. Shown on the dashboard and in Settings.
