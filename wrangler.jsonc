@@ -3,6 +3,10 @@
   "name": "regretfolio",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-11-01",
+  // Logs in Cloudflare › Worker › Observability.
+  "observability": { "enabled": true },
+  // Don't wipe variables added in the dashboard when deploying.
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
