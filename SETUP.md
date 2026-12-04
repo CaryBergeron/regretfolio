@@ -42,3 +42,7 @@ Worker › **Settings › Domains & Routes › Add › Custom domain** › `regr
 ## 7. Try it
 
 Open https://regretfolio.com, enter your email, tap the link, and log your first regret. Prices refresh daily at 22:30 UTC, after US markets close.
+
+## If pushes stop deploying
+
+If the Worker's Settings › Build page shows "This project is disconnected from your Git account", click Manage and grant the Cloudflare app access to the repository again, or Disconnect and reconnect it. The build settings are: build command `npm run build`; deploy command `npx wrangler d1 migrations apply regretfolio --remote && npx wrangler deploy`.
