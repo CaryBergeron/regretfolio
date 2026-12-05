@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { DashboardData } from '../../shared';
 import { api } from '../api';
@@ -130,6 +130,32 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
     } finally { setBusy(false); }
   };
 
+  // Opt-in: let RegretFolio post this receipt (anonymously) on its own social accounts.
+  const [feature, setFeature] = useState<{ status: string; shareId: string } | null>(null);
+  useEffect(() => {
+    api<{ featured: { status: string; shareId: string } | null }>('/featured/mine')
+      .then((r) => setFeature(r.featured && r.featured.status !== 'rejected' ? r.featured : null)).catch(() => {});
+  }, []);
+  const featurePosted = feature?.status === 'posted' || feature?.status === 'posting';
+  const toggleFeature = async (on: boolean) => {
+    setBusy(true); setNote(null);
+    try {
+      if (on) {
+        const l = await getLink();
+        const jpg = (await drawReceipt(r)).toDataURL('image/jpeg', 0.9);
+        await api(`/share/${l.id}/feature`, { method: 'POST', body: { jpg } });
+        setFeature({ status: 'pending', shareId: l.id });
+        track('share_card_feature_opt_in', {});
+        setNote('Thanks! We may post this receipt on RegretFolio\'s social accounts. Never your name or email.');
+      } else {
+        await api('/featured/mine', { method: 'DELETE' });
+        setFeature(null);
+        setNote('Removed. We won\'t post your receipt.');
+      }
+    } catch (e) { setNote((e as Error).message || 'Could not update that right now.'); }
+    finally { setBusy(false); }
+  };
+
   const canNative = typeof navigator !== 'undefined' && !!navigator.share;
 
   return (
@@ -170,6 +196,16 @@ export function ShareReceipt({ data }: { data: DashboardData }) {
             Download
           </button>
         </div>
+        <label className="feature-opt">
+          <input type="checkbox" disabled={busy || featurePosted} checked={!!feature && !featurePosted} onChange={(e) => toggleFeature(e.target.checked)} />
+          <span>
+            <b>Feature my receipt anonymously</b>
+            <span className="muted">
+              {featurePosted ? 'Your receipt was featured on our socials. Thanks!'
+                : 'Lets RegretFolio post this receipt on our Facebook, Instagram and X. Just the card, never your name or email. Uncheck anytime before it posts.'}
+            </span>
+          </span>
+        </label>
         {note && <div className="disclaimer share-note">{note}</div>}
         <div className="disclaimer">Shared links show this receipt, never your name or email.</div>
       </div>

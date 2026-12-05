@@ -12,13 +12,15 @@ export function newShareId() {
   return Array.from(b, (x) => abc[x % abc.length]).join('');
 }
 
-export function decodePng(b64: unknown): Uint8Array | null {
+export const decodePng = (b64: unknown) => decodeImage(b64, 'png');
+
+export function decodeImage(b64: unknown, kind: 'png' | 'jpeg'): Uint8Array | null {
   if (typeof b64 !== 'string' || b64.length > MAX_PNG * 1.4) return null;
   try {
-    const bin = atob(b64.replace(/^data:image\/png;base64,/, ''));
+    const bin = atob(b64.replace(/^data:image\/(png|jpeg);base64,/, ''));
     const out = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    const sig = kind === 'png' ? [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] : [0xff, 0xd8, 0xff];
     return out.length <= MAX_PNG && sig.every((v, i) => out[i] === v) ? out : null;
   } catch { return null; }
 }

@@ -21,7 +21,8 @@
       "migrations_dir": "migrations"
     }
   ],
-  "triggers": { "crons": ["30 22 * * *"] },
+  // Daily: prices, alerts, cleanup. Hourly: featured-receipt posting (see social.ts).
+  "triggers": { "crons": ["30 22 * * *", "0 * * * *"] },
   "vars": {
     "APP_URL": "https://regretfolio.com",
     "EMAIL_FROM": "RegretFolio <login@regretfolio.com>",
@@ -33,6 +34,8 @@
   }
   // Secrets (set in the Cloudflare dashboard or with `npx wrangler secret put`):
   //   TIINGO_API_KEY, RESEND_API_KEY
+  //   Social auto-posting (optional, see SETUP.md): META_PAGE_ID, META_PAGE_TOKEN, META_IG_USER_ID,
+  //   X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET. Optional var META_GRAPH_VERSION.
   // Plain-text variables set in the dashboard (kept on deploy by keep_vars):
   //   ADMIN_EMAILS (optional, comma-separated plain emails allowed into /admin)
 }
