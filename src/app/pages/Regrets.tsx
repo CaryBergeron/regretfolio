@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { RegretRow } from '../../shared';
+import { REPEAT_LABEL, REPEAT_UNIT, type RegretRow } from '../../shared';
 import { api } from '../api';
 import { Hypothetical } from '../components/Disclaimer';
 import { Pencil, Trash } from '../components/Icons';
@@ -14,11 +14,11 @@ export function RegretList({ rows, onDelete, editable }: { rows: RegretRow[]; on
         <div className="row" key={g.id}>
           <div className="grow">
             <div className="title">{g.note || g.category}</div>
-            <div className="sub">{g.repeat ? `Monthly since ${shortDate(g.spentOn)}${g.endsOn ? ` until ${shortDate(g.endsOn)}` : ''}` : shortDate(g.spentOn)} · {g.category} · {g.assets.join(', ')}</div>
+            <div className="sub">{g.repeat ? `${REPEAT_LABEL[g.repeat]} since ${shortDate(g.spentOn)}${g.endsOn ? ` until ${shortDate(g.endsOn)}` : ''}` : shortDate(g.spentOn)} · {g.category} · {g.assets.join(', ')}</div>
           </div>
           <div className="right">
             <div className="big">{money(g.worthCents)}</div>
-            <div className="muted" style={{ fontSize: 13 }}>{g.repeat ? `${moneyShort(g.amountCents)}/mo · ${moneyShort(g.totalSpentCents)} spent` : `${moneyShort(g.amountCents)} spent`}</div>
+            <div className="muted" style={{ fontSize: 13 }}>{g.repeat ? `${moneyShort(g.amountCents)}${REPEAT_UNIT[g.repeat]} · ${moneyShort(g.totalSpentCents)} spent` : `${moneyShort(g.amountCents)} spent`}</div>
           </div>
           {editable && (
             <Link className="icon-btn" to={`/log?edit=${g.id}`} aria-label={`Edit ${g.note || g.category} from ${shortDate(g.spentOn)}`}><Pencil /></Link>

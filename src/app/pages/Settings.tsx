@@ -4,6 +4,7 @@ import { api } from '../api';
 import { Back } from '../components/Icons';
 import { useApp } from '../state';
 import { ProWaitlist } from '../components/ProWaitlist';
+import { MilestoneAlerts } from '../components/Alerts';
 
 export function SettingsPage() {
   const { me, setTheme, refreshMe, toast } = useApp();
@@ -33,9 +34,12 @@ export function SettingsPage() {
       </div>
 
       <div style={{ margin: '10px 20px 0' }}>
-        <div className="muted" style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>You're on the free plan</div>
+        <div className="muted" style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>{me.plan !== 'free' ? "You're on Pro" : me.proAccess ? 'Free plan · Pro features on for testing (admin)' : "You're on the free plan"}</div>
         <ProWaitlist compact />
       </div>
+
+      <div className="muted" style={{ padding: '20px 20px 8px', fontSize: 13, fontWeight: 600 }}>Milestone alerts</div>
+      <MilestoneAlerts />
 
       <div className="muted" style={{ padding: '20px 20px 8px', fontSize: 13, fontWeight: 600 }}>Appearance</div>
       <div className="segmented" style={{ margin: '0 20px' }} role="group" aria-label="Theme">

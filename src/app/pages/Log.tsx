@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ASSETS, ASSET_GROUPS, CATEGORIES, type AssetId, type Mix } from '../../shared';
+import { ASSETS, ASSET_GROUPS, CATEGORIES, PRO_REPEATS, REPEATS, REPEAT_SHORT, REPEAT_UNIT, type AssetId, type Mix, type Repeat } from '../../shared';
 import { api } from '../api';
 import { Hypothetical } from '../components/Disclaimer';
 import { Chevron, Close, Trash } from '../components/Icons';
@@ -19,7 +19,7 @@ function evenSplit(assets: AssetId[]): Mix {
 export function useLogRegret() {
   const { toast } = useApp();
   const navigate = useNavigate();
-  return async (input: { amountCents: number; spentOn: string; category: string; note: string; mix: Mix; saveMix: boolean; repeat?: 'monthly' | null; endsOn?: string | null }) => {
+  return async (input: { amountCents: number; spentOn: string; category: string; note: string; mix: Mix; saveMix: boolean; repeat?: Repeat | null; endsOn?: string | null }) => {
     // Assets slid down to 0% are simply left out.
     await api('/regrets', { method: 'POST', body: { ...input, mix: input.mix.filter((m) => m.pct > 0) } });
     toast(`Logged ${moneyShort(input.amountCents)}. The next one goes in the market.`);
@@ -27,7 +27,7 @@ export function useLogRegret() {
   };
 }
 
-type EditRegret = { id: string; amountCents: number; spentOn: string; category: string; note: string; repeat: 'monthly' | null; endsOn: string | null; mix: Mix };
+type EditRegret = { id: string; amountCents: number; spentOn: string; category: string; note: string; repeat: Repeat | null; endsOn: string | null; mix: Mix };
 
 export function LogPage() {
   const { me, toast } = useApp();
@@ -48,24 +48,34 @@ export function LogPage() {
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const [previewSpent, setPreviewSpent] = useState<number | null>(null);
-  // Subscriptions repeat monthly by default: every month since the start date is counted.
-  const [repeat, setRepeat] = useState(category === 'Subscriptions');
+  // Subscriptions repeat monthly by default. Daily/weekday/weekly habits are Pro.
+  const [repeat, setRepeat] = useState<Repeat | null>(category === 'Subscriptions' ? 'monthly' : null);
   const [stillPaying, setStillPaying] = useState(true);
   const [endsOn, setEndsOn] = useState(todayLocal());
-  useEffect(() => { setRepeat(category === 'Subscriptions'); }, [category]);
+  const [proNote, setProNote] = useState(false);
+  const pickCategory = (c: string) => {
+    setCategory(c);
+    if (c === 'Subscriptions' && !repeat) setRepeat('monthly');
+    else if (c !== 'Subscriptions' && category === 'Subscriptions' && repeat === 'monthly') setRepeat(null);
+  };
+  const pickRepeat = (r: Repeat | null) => {
+    if (r && PRO_REPEATS.includes(r) && !me?.proAccess) { setProNote(true); return; }
+    setProNote(false); setRepeat(r);
+  };
 
   // Editing: load the regret and open the full form (split, date and note visible).
   useEffect(() => {
     if (!editId) return;
     api<EditRegret>(`/regrets/${editId}`).then((r) => {
       setAmount((r.amountCents / 100).toFixed(2).replace(/\.00$/, ''));
-      setCategory(r.category); setNote(r.note); setDate(r.spentOn); setMix(r.mix);
+      setCategory(r.category); setNote(r.note); setDate(r.spentOn); setMix(r.mix); setRepeat(r.repeat);
       setStillPaying(!r.endsOn); if (r.endsOn) setEndsOn(r.endsOn);
       setMore(true); setLoaded(true);
     }).catch(() => { toast('That regret is gone.'); navigate('/regrets', { replace: true }); });
   }, [editId]);
-  const monthly = repeat && category === 'Subscriptions';
-  const repeatBody = monthly ? { repeat: 'monthly' as const, endsOn: stillPaying ? null : endsOn } : { repeat: null, endsOn: null };
+  const monthly = !!repeat;   // any repeating regret
+  const sub = category === 'Subscriptions';
+  const repeatBody = repeat ? { repeat, endsOn: stillPaying ? null : endsOn } : { repeat: null, endsOn: null };
 
   const touch = typeof window !== 'undefined' && !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   const cents = parseDollars(amount);
@@ -130,34 +140,44 @@ export function LogPage() {
 
       <div className="chips" style={{ padding: '6px 20px 0' }} role="group" aria-label="Category">
         {CATEGORIES.map((c) => (
-          <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => setCategory(c)}>{c}</button>
+          <button type="button" key={c} className="chip" aria-pressed={category === c} onClick={() => pickCategory(c)}>{c}</button>
         ))}
       </div>
 
-      {category === 'Subscriptions' && (
+      {(sub || more || repeat) && (
         <div className="subbox" style={{ margin: '14px 20px 0' }}>
-          <label className="check"><input type="checkbox" checked={repeat} onChange={(e) => setRepeat(e.target.checked)} />Charges me every month</label>
+          <div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>{sub ? 'How often it charges you' : 'Does it repeat?'}</div>
+          <div className="chips repeat-chips" role="group" aria-label="Repeats">
+            <button type="button" className="chip" aria-pressed={!repeat} onClick={() => pickRepeat(null)}>Once</button>
+            {REPEATS.map((r) => (
+              <button type="button" key={r} className="chip" aria-pressed={repeat === r} onClick={() => pickRepeat(r)}>
+                {REPEAT_SHORT[r]}
+                {PRO_REPEATS.includes(r) && !me?.proAccess && <span className="pill pill-pro">Pro</span>}
+              </button>
+            ))}
+          </div>
+          {proNote && <div className="hint">Daily and weekly habits are part of Pro: log "coffee every weekday" once and every cup is counted. <Link to="/pro" style={{ color: 'var(--accent)', fontWeight: 600 }}>See Pro</Link></div>}
           {monthly && (
             <>
               <div className="sub-row">
                 <div className="field" style={{ flex: 1 }}>
-                  <label htmlFor="sub-start">Started paying</label>
+                  <label htmlFor="sub-start">{sub ? 'Started paying' : 'Started'}</label>
                   <input id="sub-start" className="input" type="date" min="2018-01-01" max={todayLocal()} value={date}
                     onChange={(e) => setDate(e.target.value || todayLocal())} />
                 </div>
                 {!stillPaying && (
                   <div className="field" style={{ flex: 1 }}>
-                    <label htmlFor="sub-end">Cancelled on</label>
+                    <label htmlFor="sub-end">{sub ? 'Cancelled on' : 'Stopped on'}</label>
                     <input id="sub-end" className="input" type="date" min={date} max={todayLocal()} value={endsOn}
                       onChange={(e) => setEndsOn(e.target.value || todayLocal())} />
                   </div>
                 )}
               </div>
-              <label className="check"><input type="checkbox" checked={stillPaying} onChange={(e) => setStillPaying(e.target.checked)} />Still paying</label>
+              <label className="check"><input type="checkbox" checked={stillPaying} onChange={(e) => setStillPaying(e.target.checked)} />{sub ? 'Still paying' : 'Still doing it'}</label>
               {cents && preview != null && previewSpent != null && (
                 <div className="preview" style={{ marginTop: 4 }}>
                   <div className="muted" style={{ fontSize: 13 }}>
-                    {Math.max(1, Math.round(previewSpent / cents))} payments of {moneyShort(cents)} = {moneyShort(previewSpent)}. Invested each month instead, it'd be worth
+                    {Math.max(1, Math.round(previewSpent / cents))} payments of {moneyShort(cents)} = {moneyShort(previewSpent)}. Invested each time instead, it'd be worth
                   </div>
                   <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-.02em', marginTop: 2 }}>
                     {money(preview)}{' '}
@@ -166,7 +186,7 @@ export function LogPage() {
                   <Hypothetical style={{ fontSize: 11, marginTop: 4 }} />
                 </div>
               )}
-              {!backdated && <div className="hint">Pick when you started paying to count every month since.</div>}
+              {!backdated && <div className="hint">Pick when it started to count {repeat === 'monthly' ? 'every month' : repeat === 'weekly' ? 'every week' : 'every day'} since.</div>}
             </>
           )}
         </div>
@@ -264,7 +284,7 @@ export function LogPage() {
       <div style={{ padding: '14px 20px 0' }}>
         {error && <div className="error" role="alert" style={{ marginBottom: 10 }}>{error}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {editId ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Logging…' : cents ? (monthly ? `Log ${moneyShort(cents)}/mo subscription` : `Log ${moneyShort(cents)} regret`) : 'Log regret'}
+          {editId ? (busy ? 'Saving…' : 'Save changes') : busy ? 'Logging…' : cents ? (repeat ? `Log ${moneyShort(cents)}${REPEAT_UNIT[repeat]} ${sub ? 'subscription' : 'habit'}` : `Log ${moneyShort(cents)} regret`) : 'Log regret'}
         </button>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 20px 20px' }}>

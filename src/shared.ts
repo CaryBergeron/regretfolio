@@ -66,14 +66,24 @@ export type RegretRow = {
   note: string;
   worthCents: number;
   assets: AssetId[];
-  // Monthly regrets (subscriptions) repeat from spentOn until endsOn (null = still paying).
-  repeat: 'monthly' | null;
+  // Repeating regrets run from spentOn until endsOn (null = still going).
+  repeat: Repeat | null;
   endsOn: string | null;
   payments: number;
   totalSpentCents: number;
 };
 
-export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean };
+export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean; proAccess?: boolean };
+
+// How often a regret repeats. Monthly is free (subscriptions); the rest are Pro "habits".
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
+export const REPEATS: Repeat[] = ['daily', 'weekdays', 'weekly', 'monthly'];
+export const PRO_REPEATS: Repeat[] = ['daily', 'weekdays', 'weekly'];
+export const REPEAT_LABEL: Record<Repeat, string> = { daily: 'Every day', weekdays: 'Every weekday', weekly: 'Every week', monthly: 'Every month' };
+export const REPEAT_SHORT: Record<Repeat, string> = { daily: 'Daily', weekdays: 'Weekdays', weekly: 'Weekly', monthly: 'Monthly' };
+export const REPEAT_UNIT: Record<Repeat, string> = { daily: '/day', weekdays: '/weekday', weekly: '/wk', monthly: '/mo' };
+
+export type Alert = { id: string; regretId: string | null; label: string; thresholdCents: number; worthCents: number; firedAt: string | null };
 
 export type AdminStats = {
   shares: {

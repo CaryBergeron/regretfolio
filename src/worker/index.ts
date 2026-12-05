@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono';
-import { ASSET_IDS, CATEGORIES, type AssetId, type Mix } from '../shared';
+import { ASSET_IDS, CATEGORIES, PRO_REPEATS, REPEATS, type AssetId, type Mix, type Repeat } from '../shared';
 import { CLIENT_EVENTS, countBucket, track } from './analytics';
 import {
   cleanAttribution, consumeLoginToken, sha256, createLoginToken, currentUserId, endSession, normalizeEmail, sendLoginEmail, startSession, validEmail
@@ -10,6 +10,7 @@ import { addDays, isDay, today } from './dates';
 import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
+import { checkAlerts, createAlert, hasProAccess, listAlerts } from './alerts';
 import { decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage } from './share';
 
 type Vars = { userId: string };
@@ -169,7 +170,7 @@ app.get('/me', async (c) => {
   const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan, pro_waitlist_at FROM users WHERE id = ?')
     .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string; pro_waitlist_at: string | null }>();
   if (!u) return c.json({ error: 'Not signed in' }, 401);
-  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined, proWaitlist: !!u.pro_waitlist_at });
+  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined, proWaitlist: !!u.pro_waitlist_at, proAccess: (await hasProAccess(c.env, c.get('userId'))) || undefined });
 });
 
 app.post('/me/waitlist', async (c) => {
@@ -229,9 +230,9 @@ function validateRegret(b: RegretInput) {
   if (!isDay(spentOn) || spentOn > today() || spentOn < EARLIEST_DAY) return { error: `Pick a date between Jan 1, 2018 and today.` };
   const mix = parseMix(b.mix);
   if (!mix) return { error: 'The split must add up to 100%.' };
-  const repeat = b.repeat === 'monthly' ? 'monthly' as const : null;
+  const repeat = REPEATS.includes(b.repeat as Repeat) ? b.repeat as Repeat : null;
   const endsOn = repeat && b.endsOn ? b.endsOn : null;
-  if (endsOn && (!isDay(endsOn) || endsOn < spentOn || endsOn > today())) return { error: 'The cancel date must be between the start date and today.' };
+  if (endsOn && (!isDay(endsOn) || endsOn < spentOn || endsOn > today())) return { error: 'The end date must be between the start date and today.' };
   return { amount, spentOn, mix, repeat, endsOn };
 }
 
@@ -283,6 +284,8 @@ app.post('/regrets', async (c) => {
   const body = await c.req.json<RegretInput>();
   const v = validateRegret(body);
   if ('error' in v) return c.json({ error: v.error }, 400);
+  if (v.repeat && PRO_REPEATS.includes(v.repeat) && !(await hasProAccess(c.env, c.get('userId'))))
+    return c.json({ error: 'Daily and weekly habits are a Pro feature. Join the waitlist on the Pro page.' }, 403);
   const category = CATEGORIES.includes(body.category as (typeof CATEGORIES)[number]) ? body.category! : 'Other';
   const note = String(body.note ?? '').trim().slice(0, 120);
   let allocs;
@@ -330,6 +333,8 @@ app.put('/regrets/:id', async (c) => {
   const body = await c.req.json<RegretInput>();
   const v = validateRegret(body);
   if ('error' in v) return c.json({ error: v.error }, 400);
+  if (v.repeat && PRO_REPEATS.includes(v.repeat) && !(await hasProAccess(c.env, c.get('userId'))))
+    return c.json({ error: 'Daily and weekly habits are a Pro feature. Join the waitlist on the Pro page.' }, 403);
   const category = CATEGORIES.includes(body.category as (typeof CATEGORIES)[number]) ? body.category! : 'Other';
   const note = String(body.note ?? '').trim().slice(0, 120);
   let allocs;
@@ -374,6 +379,31 @@ app.post('/share/tap', async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- Milestone alerts (Pro) ----------
+
+app.get('/alerts', async (c) => c.json(await listAlerts(c.env, c.get('userId'))));
+
+app.post('/alerts', async (c) => {
+  const uid = c.get('userId');
+  if (!(await hasProAccess(c.env, uid))) return c.json({ error: 'Milestone alerts are a Pro feature.' }, 403);
+  const b = await c.req.json<{ regretId?: string | null; thresholdCents?: number }>().catch(() => ({} as never));
+  const t = Math.round(Number(b.thresholdCents));
+  if (!Number.isFinite(t) || t < 100 || t > 1_000_000_000) return c.json({ error: 'Enter an amount between $1 and $10,000,000.' }, 400);
+  const r = await createAlert(c.env, uid, typeof b.regretId === 'string' ? b.regretId : null, t);
+  return 'error' in r ? c.json(r, 400) : c.json(r, 201);
+});
+
+app.delete('/alerts/:id', async (c) => {
+  await c.env.DB.prepare('DELETE FROM alerts WHERE id = ? AND user_id = ?').bind(c.req.param('id'), c.get('userId')).run();
+  return c.json({ ok: true });
+});
+
+// Owner: run the milestone check now instead of waiting for the daily cron.
+app.post('/admin/alerts/run', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  return c.json(await checkAlerts(c.env));
+});
+
 app.delete('/regrets/:id', async (c) => {
   const r = await c.env.DB.prepare('DELETE FROM regrets WHERE id = ? AND user_id = ?').bind(c.req.param('id'), c.get('userId')).run();
   if (!r.meta.changes) return c.json({ error: 'Not found' }, 404);
@@ -390,7 +420,8 @@ export default {
     return app.fetch(req, env, ctx);
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
-    ctx.waitUntil(refreshAll(env));
+    // Refresh prices first, then check milestone alerts against the new closes.
+    ctx.waitUntil(refreshAll(env).catch(console.error).then(() => checkAlerts(env)).catch(console.error));
     // Clean up expired login tokens and sessions.
     ctx.waitUntil(env.DB.batch([
       env.DB.prepare('DELETE FROM login_tokens WHERE expires_at < ?').bind(Date.now()),

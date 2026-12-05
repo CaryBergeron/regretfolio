@@ -39,13 +39,23 @@ export async function priceLookup(env: Env, assets: AssetId[], from: string) {
   return { latest, closeAt };
 }
 
-// Payment dates for a regret: just spent_on, or every month from spent_on through ends_on/today.
+// Payment dates for a regret: just spent_on, or every day / weekday / week / month
+// from spent_on through ends_on or today.
+const MAX_PAYMENTS = 4000;
 export function paymentDays(spentOn: string, repeat: string | null, endsOn: string | null, t = today()) {
-  if (repeat !== 'monthly') return [spentOn];
+  if (!repeat) return [spentOn];
   const end = endsOn && endsOn < t ? endsOn : t;
   const out: string[] = [];
-  for (let k = 0; k < 600; k++) { const d = addMonths(spentOn, k); if (d > end) break; out.push(d); }
-  return out;
+  if (repeat === 'monthly') {
+    for (let k = 0; k < 600; k++) { const d = addMonths(spentOn, k); if (d > end) break; out.push(d); }
+    return out;
+  }
+  const step = repeat === 'weekly' ? 7 : 1;
+  for (let d = spentOn; d <= end && out.length < MAX_PAYMENTS; d = addDays(d, step)) {
+    if (repeat === 'weekdays') { const wd = new Date(d + 'T00:00:00Z').getUTCDay(); if (wd === 0 || wd === 6) continue; }
+    out.push(d);
+  }
+  return out.length ? out : [spentOn];
 }
 
 // Expand stored allocations into payments. The first payment uses the stored units;
@@ -68,7 +78,7 @@ export function expand(regrets: Regret[], allocs: Alloc[], closeAt: CloseAt, t =
 export async function listRegrets(env: Env, userId: string): Promise<RegretRow[]> {
   const { regrets, allocs } = await loadUserData(env, userId);
   const assets = [...new Set(allocs.map((a) => a.asset))];
-  const monthly = regrets.filter((r) => r.repeat === 'monthly');
+  const monthly = regrets.filter((r) => r.repeat);
   const from = monthly.length ? monthly.map((r) => r.spent_on).sort()[0] : today();
   if (monthly.length) await coverAll(env, assets, from);
   const { latest, closeAt } = await priceLookup(env, assets, from);
@@ -89,7 +99,7 @@ function toRow(r: Regret, payments: Payment[], latest: (a: AssetId) => { close: 
   const days = new Set(mine.map((p) => p.day));
   return { id: r.id, amountCents: r.amount_cents, spentOn: r.spent_on, category: r.category, note: r.note,
     worthCents: Math.round(worth), assets: [...new Set(mine.map((p) => p.asset))],
-    repeat: r.repeat === 'monthly' ? 'monthly' : null, endsOn: r.ends_on, payments: Math.max(1, days.size),
+    repeat: (r.repeat as RegretRow['repeat']) || null, endsOn: r.ends_on, payments: Math.max(1, days.size),
     totalSpentCents: mine.reduce((s, p) => s + p.cents, 0) };
 }
 

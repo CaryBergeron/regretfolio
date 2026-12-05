@@ -51,7 +51,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
   const allRegrets = (await db.prepare('SELECT id, amount_cents, spent_on, category, note, repeat, ends_on FROM regrets').all<Parameters<typeof expand>[0][number]>()).results;
   const allAllocs = (await db.prepare('SELECT regret_id, asset, amount_cents, units FROM allocations').all<Parameters<typeof expand>[1][number]>()).results;
   const assets = [...new Set(allAllocs.map((a) => a.asset))];
-  const from = allRegrets.filter((r) => r.repeat === 'monthly').map((r) => r.spent_on).sort()[0] ?? '9999-12-31';
+  const from = allRegrets.filter((r) => r.repeat).map((r) => r.spent_on).sort()[0] ?? '9999-12-31';
   const { latest, closeAt } = await priceLookup(env, assets, from < '9999' ? from : new Date().toISOString().slice(0, 10));
   const pays = expand(allRegrets, allAllocs, closeAt);
   const spentCents = pays.reduce((s, p) => s + p.cents, 0);

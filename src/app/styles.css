@@ -281,3 +281,10 @@ main.content { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding:
 .share-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
 .share-actions .btn svg { flex-shrink: 0; }
 .share-note { color: var(--accent, #087F50); }
+
+/* Repeat picker and Pro badge */
+.repeat-chips { margin-top: 6px; flex-wrap: wrap; }
+.pill-pro { height: auto; margin-left: 6px; font-size: 10px; padding: 1px 6px; background: var(--accent-soft); color: var(--accent); }
+/* Milestone alerts */
+.alert-form { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; align-items: end; }
+@media (max-width: 520px) { .alert-form { grid-template-columns: 1fr 1fr; } .alert-form .btn { grid-column: 1 / -1; } }
