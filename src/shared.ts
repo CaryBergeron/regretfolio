@@ -73,7 +73,7 @@ export type RegretRow = {
   totalSpentCents: number;
 };
 
-export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean; proAccess?: boolean };
+export type Me = { email: string; usualMix: Mix; theme: 'light' | 'dark' | 'system'; plan: string; isAdmin?: boolean; proWaitlist?: boolean; proAccess?: boolean; viewingAs?: boolean };
 
 // How often a regret repeats. Monthly is free (subscriptions); the rest are Pro "habits".
 export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
@@ -100,7 +100,7 @@ export type AdminStats = {
   waitlistEmails: { email: string; joined: string; batch: string | null }[];
   waitlistBatches: { name: string; count: number; at: string }[];
   signupsByDay: { day: string; n: number }[];
-  recent: { email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
+  recent: { id: string; email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
   sources: { source: string; n: number }[];
   categories: { category: string; n: number; cents: number }[];
 };

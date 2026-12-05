@@ -15,11 +15,25 @@ export function ThemeToggle() {
   );
 }
 
+function ViewingBanner({ email }: { email: string }) {
+  const exit = async () => {
+    await fetch('/api/admin/view-as/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    window.location.href = '/admin';
+  };
+  return (
+    <div className="viewing-banner" role="status">
+      Viewing as <b>{email}</b> · read-only
+      <button onClick={exit}>Exit</button>
+    </div>
+  );
+}
+
 export function Layout() {
   const { me } = useApp();
   const onLog = useLocation().pathname === '/log';
   return (
     <div className="shell">
+      {me?.viewingAs && <ViewingBanner email={me.email} />}
       <header className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand"><Logo /><span>Regret<span className="brand-accent">Folio</span></span></Link>
