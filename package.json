@@ -14,7 +14,8 @@
     "deploy:ci": "npm run build && wrangler d1 migrations apply regretfolio --remote && wrangler deploy"
   },
   "dependencies": {
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "lightweight-charts": "^5.3.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",

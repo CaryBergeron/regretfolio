@@ -55,6 +55,8 @@ export type DashboardData = {
   assets: { asset: AssetId; spentCents: number; worthCents: number }[];
   recent: RegretRow[];
   series: { day: string; spentCents: number; worthCents: number }[];
+  // One marker per regret inside the chart range, at the day it was bought (or started).
+  markers: { id: string; day: string; label: string; category: string; amountCents: number; worthCents: number; repeat: RegretRow['repeat'] }[];
   pricesAsOf: string | null;
 };
 

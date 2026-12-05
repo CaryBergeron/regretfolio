@@ -74,11 +74,7 @@ export function Dashboard() {
           </div>
 
           <div style={{ position: 'relative', marginTop: 16 }}>
-            <div className="gap-box mobile-only">
-              <div className="muted" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.05em' }}>Your regret gap</div>
-              <div className={gap >= 0 ? 'up' : 'down'} style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em' }}>{signedMoney(gap)}</div>
-            </div>
-            <GapChart series={data.series} height={window.innerWidth >= 900 ? 240 : 170} />
+            <GapChart series={data.series} markers={data.markers} height={window.innerWidth >= 900 ? 300 : 220} />
           </div>
           <div className="ranges" style={{ marginTop: 8 }} role="group" aria-label="Chart range">
             {RANGES.map((r) => <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{r}</button>)}

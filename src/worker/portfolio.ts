@@ -106,7 +106,7 @@ function toRow(r: Regret, payments: Payment[], latest: (a: AssetId) => { close: 
 export async function dashboard(env: Env, userId: string, range: string): Promise<DashboardData> {
   const { regrets, allocs } = await loadUserData(env, userId);
   const empty: DashboardData = { totals: { spentCents: 0, worthCents: 0, count: 0 }, streak: { current: 0, best: 0 },
-    assets: [], recent: [], series: [], pricesAsOf: null };
+    assets: [], recent: [], series: [], markers: [], pricesAsOf: null };
   if (!regrets.length) return empty;
 
   const t = today();
@@ -130,9 +130,9 @@ export async function dashboard(env: Env, userId: string, range: string): Promis
     a.spent += p.cents; a.worth += v; perAsset.set(p.asset, a);
   }
 
-  // Chart series: spent so far vs. what it would be worth, sampled to at most ~120 points.
+  // Chart series: spent so far vs. what it would be worth, sampled to at most ~365 points.
   const total = daysBetween(start, t);
-  const step = Math.max(1, Math.ceil(total / 120));
+  const step = Math.max(1, Math.ceil(total / 365));
   const series: DashboardData['series'] = [];
   const sampleDays: string[] = [];
   for (let i = 0; i <= total; i += step) sampleDays.push(addDays(start, i));
@@ -170,6 +170,10 @@ export async function dashboard(env: Env, userId: string, range: string): Promis
       .sort((x, y) => y.worthCents - x.worthCents),
     recent: regrets.slice(0, 5).map((r) => toRow(r, payments, latest)),
     series,
+    markers: regrets.filter((r) => r.spent_on >= start).map((r) => {
+      const row = toRow(r, payments, latest);
+      return { id: r.id, day: r.spent_on, label: r.note || r.category, category: r.category, amountCents: r.amount_cents, worthCents: row.worthCents, repeat: row.repeat };
+    }),
     pricesAsOf: asOf
   };
 }
