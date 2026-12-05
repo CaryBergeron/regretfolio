@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PRO_PRICING, type AdminStats } from '../../shared';
 import { api, ApiError } from '../api';
 import { moneyShort } from '../format';
+import { useApp } from '../state';
 import { SocialQueue } from '../components/SocialQueue';
 
 const LINKS = [
@@ -32,6 +33,8 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
 export function AdminPage() {
   const [data, setData] = useState<AdminStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const { toast } = useApp();
   const load = () => api<AdminStats>('/admin/stats').then(setData).catch((e) => setError(e instanceof ApiError && e.status === 404 ? 'notfound' : (e as Error).message));
   useEffect(() => { document.title = 'Admin · RegretFolio'; load(); }, []);
 
@@ -39,6 +42,13 @@ export function AdminPage() {
   if (error) return <section className="card"><p className="error">{error}</p></section>;
   if (!data) return <section className="card"><div className="skeleton" style={{ height: 320 }} /></section>;
 
+  // Give (or take back) free Pro. Two taps to remove, so it isn't done by accident.
+  const comp = async (id: string, on: boolean, email: string) => {
+    if (!on && confirmRemove !== id) { setConfirmRemove(id); toast(`Tap Remove again to take Pro away from ${email}.`); return; }
+    setConfirmRemove(null);
+    try { await api('/admin/comp', { method: 'POST', body: { userId: id, comp: on } }); toast(on ? `${email} now has Pro.` : `${email} is back on free.`); load(); }
+    catch (e) { toast((e as Error).message); }
+  };
   // Open the app as this user, read-only, to see exactly what they see.
   const viewAs = async (id: string) => {
     await api('/admin/view-as', { method: 'POST', body: { userId: id } });
@@ -119,12 +129,25 @@ export function AdminPage() {
         <div className="stats">
           <Stat label="Pro waitlist" value={plans.waitlist} sub={users.total ? `${Math.round((plans.waitlist / users.total) * 100)}% of users` : undefined} />
           <Stat label="Paying Pro" value={plans.pro} sub="Stripe not connected yet" />
-          <Stat label="Comped Pro" value={plans.comped} />
+          <Stat label="Comped Pro (free)" value={plans.comped} sub={plans.comped ? `${data.compedUsers.length} account${data.compedUsers.length === 1 ? '' : 's'} below` : 'Use Comp Pro on a signup'} />
           <Stat label="MRR" value={moneyShort(Math.round(plans.pro * PRO_PRICING.monthly * 100))} sub={`At $${PRO_PRICING.monthly}/mo`} />
         </div>
       </section>
 
       <SocialQueue />
+
+      {data.compedUsers.length > 0 && (
+        <section className="card">
+          <div className="section-head"><h2>Comped Pro accounts</h2><span className="muted" style={{ fontSize: 13 }}>{data.compedUsers.length} total</span></div>
+          {data.compedUsers.map((u) => (
+            <div className="row" key={u.id}>
+              <span className="grow email">{u.email}</span>
+              <span className="muted" style={{ fontSize: 13 }}>{u.since ? `since ${when(u.since)}` : ''}</span>
+              <button className="link-btn" style={{ marginLeft: 12, color: 'var(--muted)' }} onClick={() => comp(u.id, false, u.email)}>Remove</button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <WaitlistCard data={data} onChange={load} />
 
@@ -141,7 +164,12 @@ export function AdminPage() {
                   <td>{u.regrets}</td>
                   <td>{when(u.lastRegret)}</td>
                   <td>{u.source ?? 'direct'}</td>
-                  <td><button className="link-btn" onClick={() => viewAs(u.id)}>View as</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button className="link-btn" onClick={() => viewAs(u.id)}>View as</button>
+                    {!u.paying && (u.plan === 'free'
+                      ? <button className="link-btn" style={{ marginLeft: 12 }} onClick={() => comp(u.id, true, u.email)}>Comp Pro</button>
+                      : <button className="link-btn" style={{ marginLeft: 12, color: 'var(--muted)' }} onClick={() => comp(u.id, false, u.email)}>Remove Pro</button>)}
+                  </td>
                 </tr>
               ))}
             </tbody>

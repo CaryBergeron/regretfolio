@@ -38,10 +38,10 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     one(`SELECT COUNT(*) n FROM users WHERE plan = 'pro' AND stripe_customer_id IS NULL`),
     one(`SELECT COUNT(*) n FROM users WHERE pro_waitlist_at IS NOT NULL AND plan = 'free'`),
     db.prepare(`SELECT date(created_at) day, COUNT(*) n FROM users WHERE created_at >= datetime('now','-30 days') GROUP BY day ORDER BY day`).all<{ day: string; n: number }>(),
-    db.prepare(`SELECT u.id, u.email, u.created_at, u.plan, u.pro_waitlist_at IS NOT NULL waitlist, COALESCE(u.utm_source, CASE WHEN u.signup_ref_code IS NOT NULL THEN 'referral' END) source,
+    db.prepare(`SELECT u.id, u.email, u.created_at, u.stripe_customer_id IS NOT NULL paying, u.plan, u.pro_waitlist_at IS NOT NULL waitlist, COALESCE(u.utm_source, CASE WHEN u.signup_ref_code IS NOT NULL THEN 'referral' END) source,
                   (SELECT COUNT(*) FROM regrets r WHERE r.user_id = u.id) regrets,
                   (SELECT MAX(created_at) FROM regrets r WHERE r.user_id = u.id) last_regret
-                FROM users u ORDER BY u.created_at DESC LIMIT 50`).all<{ id: string; email: string; created_at: string; plan: string; waitlist: number; source: string | null; regrets: number; last_regret: string | null }>(),
+                FROM users u ORDER BY u.created_at DESC LIMIT 50`).all<{ id: string; paying: number; email: string; created_at: string; plan: string; waitlist: number; source: string | null; regrets: number; last_regret: string | null }>(),
     db.prepare(`SELECT COALESCE(utm_source, CASE WHEN signup_ref_code IS NOT NULL THEN 'referral' ELSE 'direct' END) source, COUNT(*) n
                 FROM users GROUP BY source ORDER BY n DESC LIMIT 10`).all<{ source: string; n: number }>(),
     db.prepare(`SELECT category, COUNT(*) n, SUM(amount_cents) cents FROM regrets GROUP BY category ORDER BY n DESC`).all<{ category: string; n: number; cents: number }>(),
@@ -79,7 +79,9 @@ export async function adminStats(env: Env): Promise<AdminStats> {
   const sum = (rows: { n: number; d7: number }[]) => ({ n: rows.reduce((s, r) => s + r.n, 0), d7: rows.reduce((s, r) => s + (r.d7 ?? 0), 0) });
   const previews = viewRows.filter((r) => r.kind === 'preview'), visits = viewRows.filter((r) => r.kind === 'visit');
 
+  const compedRows = await q<{ id: string; email: string; comped_at: string | null }>(`SELECT id, email, comped_at FROM users WHERE plan = 'pro' AND stripe_customer_id IS NULL ORDER BY comped_at DESC`);
   return {
+    compedUsers: compedRows.map((r) => ({ id: r.id, email: r.email, since: r.comped_at })),
     stockRequests: reqRows,
     shares: {
       taps: sum(tapRows), links: n(shareCounts, 'links'), sharers: n(shareCounts, 'sharers'),
@@ -94,7 +96,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     waitlistEmails: waitlistRows,
     waitlistBatches: batchRows,
     signupsByDay: days,
-    recent: recent.results.map((r) => ({ id: r.id, email: r.email, createdAt: r.created_at, plan: r.plan, source: r.source, regrets: r.regrets, lastRegret: r.last_regret, waitlist: !!r.waitlist })),
+    recent: recent.results.map((r) => ({ id: r.id, paying: !!r.paying, email: r.email, createdAt: r.created_at, plan: r.plan, source: r.source, regrets: r.regrets, lastRegret: r.last_regret, waitlist: !!r.waitlist })),
     sources: sources.results,
     categories: categories.results.map((c) => ({ category: c.category, n: c.n, cents: c.cents })),
   };

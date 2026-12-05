@@ -86,6 +86,7 @@ export const REPEAT_UNIT: Record<Repeat, string> = { daily: '/day', weekdays: '/
 export type Alert = { id: string; regretId: string | null; label: string; thresholdCents: number; worthCents: number; firedAt: string | null };
 
 export type AdminStats = {
+  compedUsers: { id: string; email: string; since: string | null }[];
   stockRequests: { symbol: string; name: string | null; n: number; last: string }[];
   shares: {
     taps: { n: number; d7: number }; links: number; sharers: number;
@@ -100,7 +101,7 @@ export type AdminStats = {
   waitlistEmails: { email: string; joined: string; batch: string | null }[];
   waitlistBatches: { name: string; count: number; at: string }[];
   signupsByDay: { day: string; n: number }[];
-  recent: { id: string; email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
+  recent: { id: string; paying: boolean; email: string; createdAt: string; plan: string; source: string | null; regrets: number; lastRegret: string | null; waitlist: boolean }[];
   sources: { source: string; n: number }[];
   categories: { category: string; n: number; cents: number }[];
 };

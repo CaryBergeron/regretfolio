@@ -140,6 +140,22 @@ app.get('/admin/stats', async (c) => {
   return c.json(await adminStats(c.env));
 });
 
+// Comp a user to Pro for free (no Stripe), or take it back.
+app.post('/admin/comp', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const b = await c.req.json<{ userId?: string; comp?: boolean }>().catch(() => ({} as { userId?: string; comp?: boolean }));
+  const u = await c.env.DB.prepare('SELECT id, plan, stripe_customer_id FROM users WHERE id = ?').bind(String(b.userId ?? '')).first<{ id: string; plan: string; stripe_customer_id: string | null }>();
+  if (!u) return c.json({ error: 'No such user.' }, 404);
+  if (u.stripe_customer_id) return c.json({ error: 'This user pays through Stripe. Manage them there.' }, 400);
+  if (b.comp) {
+    await c.env.DB.prepare("UPDATE users SET plan = 'pro', comped_at = datetime('now') WHERE id = ?").bind(u.id).run();
+    if (u.plan === 'free') c.executionCtx.waitUntil(track(c.env, u.id, 'subscription_started', { is_comp: true }));
+  } else {
+    await c.env.DB.prepare("UPDATE users SET plan = 'free', comped_at = NULL WHERE id = ?").bind(u.id).run();
+  }
+  return c.json({ ok: true });
+});
+
 // Start viewing a user's account read-only. Every start is logged in admin_views.
 app.post('/admin/view-as', async (c) => {
   if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
