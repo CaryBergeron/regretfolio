@@ -39,6 +39,11 @@ export function AdminPage() {
   if (error) return <section className="card"><p className="error">{error}</p></section>;
   if (!data) return <section className="card"><div className="skeleton" style={{ height: 320 }} /></section>;
 
+  // Open the app as this user, read-only, to see exactly what they see.
+  const viewAs = async (id: string) => {
+    await api('/admin/view-as', { method: 'POST', body: { userId: id } });
+    window.location.href = '/';
+  };
   const { users, regrets, active, plans } = data;
   const activation = users.total ? Math.round((users.activated / users.total) * 100) : 0;
   const max = Math.max(1, ...data.signupsByDay.map((d) => d.n));
@@ -127,7 +132,7 @@ export function AdminPage() {
         <div className="section-head"><h2>Recent signups</h2><span className="muted" style={{ fontSize: 13 }}>latest 50</span></div>
         <div className="table-wrap">
           <table className="admin-table">
-            <thead><tr><th>Email</th><th>Joined</th><th>Regrets</th><th>Last logged</th><th>Source</th></tr></thead>
+            <thead><tr><th>Email</th><th>Joined</th><th>Regrets</th><th>Last logged</th><th>Source</th><th /></tr></thead>
             <tbody>
               {data.recent.map((u) => (
                 <tr key={u.email}>
@@ -136,6 +141,7 @@ export function AdminPage() {
                   <td>{u.regrets}</td>
                   <td>{when(u.lastRegret)}</td>
                   <td>{u.source ?? 'direct'}</td>
+                  <td><button className="link-btn" onClick={() => viewAs(u.id)}>View as</button></td>
                 </tr>
               ))}
             </tbody>

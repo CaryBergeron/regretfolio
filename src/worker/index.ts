@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { ASSET_IDS, CATEGORIES, PRO_REPEATS, REPEATS, type AssetId, type Mix, type Repeat } from '../shared';
 import { CLIENT_EVENTS, countBucket, track } from './analytics';
 import {
@@ -15,7 +16,8 @@ import { decodeImage, decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage
 import { adminQueue, myFeatured, publishItem, reviewItem, runSchedule, saveSettings, submitFeatured, withdrawFeatured } from './social';
 import { searchTickers } from './search';
 
-type Vars = { userId: string };
+type Vars = { userId: string; viewingAs?: boolean };
+const VIEW_COOKIE = 'rf_view_as';
 const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
 
 const EARLIEST_DAY = '2018-01-01';
@@ -104,11 +106,28 @@ app.get('/featured/:id/card.jpg', async (c) => {
   return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } });
 });
 
+// Owner "View as": stop viewing (uses the owner's own session, so it works while viewing).
+app.post('/admin/view-as/stop', async (c) => {
+  deleteCookie(c, VIEW_COOKIE, { path: '/' });
+  return c.json({ ok: true });
+});
+
 // Everything below needs a signed-in user.
 app.use('*', async (c, next) => {
   const userId = await currentUserId(c);
   if (!userId) return c.json({ error: 'Not signed in' }, 401);
   c.set('userId', userId);
+  // Owner viewing someone's account: act as them, read-only.
+  const target = getCookie(c, VIEW_COOKIE);
+  if (target && target !== userId) {
+    const admin = await c.env.DB.prepare('SELECT email FROM users WHERE id = ?').bind(userId).first<{ email: string }>();
+    const exists = await c.env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(target).first();
+    if (admin && exists && (await isAdminEmail(c.env, admin.email))) {
+      if (c.req.method !== 'GET' && c.req.method !== 'HEAD')
+        return c.json({ error: "You're viewing someone else's account (read-only). Exit to make changes." }, 403);
+      c.set('userId', target); c.set('viewingAs', true);
+    } else deleteCookie(c, VIEW_COOKIE, { path: '/' });
+  }
   await next();
 });
 
@@ -119,6 +138,17 @@ app.get('/admin/stats', async (c) => {
   if (!(await isAdminEmail(c.env, u?.email))) return c.json({ error: 'Not found' }, 404);
   c.header('Cache-Control', 'no-store');
   return c.json(await adminStats(c.env));
+});
+
+// Start viewing a user's account read-only. Every start is logged in admin_views.
+app.post('/admin/view-as', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const { userId } = await c.req.json<{ userId?: string }>().catch(() => ({} as { userId?: string }));
+  const t = await c.env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(String(userId ?? '')).first<{ id: string }>();
+  if (!t) return c.json({ error: 'No such user.' }, 404);
+  await c.env.DB.prepare('INSERT INTO admin_views (admin_id, target_id) VALUES (?, ?)').bind(c.get('userId'), t.id).run();
+  setCookie(c, VIEW_COOKIE, t.id, { httpOnly: true, secure: !isDev(c.env), sameSite: 'Lax', path: '/', maxAge: 2 * 3600 });
+  return c.json({ ok: true });
 });
 
 async function requireAdmin(c: Context<{ Bindings: Env; Variables: any }>) {
@@ -183,7 +213,7 @@ app.get('/me', async (c) => {
   const u = await c.env.DB.prepare('SELECT email, usual_mix, theme, plan, pro_waitlist_at FROM users WHERE id = ?')
     .bind(c.get('userId')).first<{ email: string; usual_mix: string; theme: string; plan: string; pro_waitlist_at: string | null }>();
   if (!u) return c.json({ error: 'Not signed in' }, 401);
-  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined, proWaitlist: !!u.pro_waitlist_at, proAccess: (await hasProAccess(c.env, c.get('userId'))) || undefined });
+  return c.json({ email: u.email, usualMix: JSON.parse(u.usual_mix), theme: u.theme, plan: u.plan, isAdmin: (await isAdminEmail(c.env, u.email)) || undefined, proWaitlist: !!u.pro_waitlist_at, proAccess: (await hasProAccess(c.env, c.get('userId'))) || undefined, viewingAs: c.get('viewingAs') || undefined });
 });
 
 app.post('/me/waitlist', async (c) => {

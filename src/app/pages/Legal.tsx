@@ -209,6 +209,7 @@ function Privacy() {
         </div>
         <p>We may also disclose information to comply with a legal obligation or valid legal request, to protect the rights, safety, or property of our users or others, or as part of a merger, acquisition, or sale of assets, in which case this policy continues to apply to your data.</p>
         <p>When you click a brokerage or partner referral link, you leave RegretFolio. That partner may learn you came from us, and its own privacy policy applies.</p>
+        <p><b>Support access.</b> To help fix a problem, the RegretFolio owner can view your account read-only, the same way you see it. They can't change anything while viewing, and every view is logged.</p>
         <p><b>We do not sell your personal information</b>, and we do not share it for cross-context behavioral advertising, as those terms are defined under US state privacy laws.</p>
       </S>
 

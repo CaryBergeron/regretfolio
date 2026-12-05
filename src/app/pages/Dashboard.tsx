@@ -88,6 +88,12 @@ export function Dashboard() {
             <span><span style={{ width: 14, borderTop: '2px dashed var(--muted)' }} />What you spent</span>
           </div>
           {data.pricesAsOf && <div className="hint" style={{ marginTop: 6 }}>Prices as of {shortDate(data.pricesAsOf)} close.</div>}
+          {Math.abs(gap) < 100 && (
+            <div className="hint" style={{ marginTop: 6 }}>
+              Your regret gap is what your regrets would be worth today minus what you spent. It's close to $0 because your regrets were bought at recent prices.
+              It moves as markets do, or <Link to="/log" style={{ color: 'var(--accent)', fontWeight: 600 }}>backdate a purchase</Link> (More options › Date) to see how it would have done.
+            </div>
+          )}
           <HypotheticalBanner style={{ marginTop: 12 }} />
         </section>
 

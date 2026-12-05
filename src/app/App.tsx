@@ -1,5 +1,6 @@
 import { SharePage } from './pages/Share';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Dashboard } from './pages/Dashboard';
 import { LegalPage } from './pages/Legal';
@@ -18,9 +19,22 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return me ? <>{children}</> : <Navigate to="/login" replace />;
 }
 
+// Start each new page at the top. Back/forward keeps the browser's own scroll
+// position, and #links (like /#share) scroll to their section instead.
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const nav = useNavigationType();
+  useEffect(() => {
+    if (nav !== 'POP' && !hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   const { me, loading } = useApp();
   return (
+    <>
+    <ScrollToTop />
     <Routes>
       <Route path="/login" element={!loading && me ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/terms" element={<LegalPage kind="terms" />} />
@@ -42,5 +56,6 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
