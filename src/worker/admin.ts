@@ -74,7 +74,7 @@ export async function adminStats(env: Env): Promise<AdminStats> {
     one(`SELECT (SELECT COUNT(*) FROM shares) links, (SELECT COUNT(DISTINCT user_id) FROM share_taps) sharers,
                 (SELECT COUNT(DISTINCT share_id) FROM share_views WHERE kind = 'preview') previewed,
                 (SELECT COUNT(*) FROM users WHERE utm_source = 'share_card') signups`),
-    q<{ symbol: string; n: number; last: string }>(`SELECT symbol, COUNT(*) n, MAX(created_at) last FROM stock_requests GROUP BY symbol ORDER BY n DESC, last DESC LIMIT 50`),
+    q<{ symbol: string; name: string | null; n: number; last: string }>(`SELECT symbol, MAX(name) name, COUNT(*) n, MAX(created_at) last FROM stock_requests GROUP BY symbol ORDER BY n DESC, last DESC LIMIT 50`),
   ]);
   const sum = (rows: { n: number; d7: number }[]) => ({ n: rows.reduce((s, r) => s + r.n, 0), d7: rows.reduce((s, r) => s + (r.d7 ?? 0), 0) });
   const previews = viewRows.filter((r) => r.kind === 'preview'), visits = viewRows.filter((r) => r.kind === 'visit');
