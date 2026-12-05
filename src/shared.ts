@@ -86,7 +86,7 @@ export const REPEAT_UNIT: Record<Repeat, string> = { daily: '/day', weekdays: '/
 export type Alert = { id: string; regretId: string | null; label: string; thresholdCents: number; worthCents: number; firedAt: string | null };
 
 export type AdminStats = {
-  stockRequests: { symbol: string; n: number; last: string }[];
+  stockRequests: { symbol: string; name: string | null; n: number; last: string }[];
   shares: {
     taps: { n: number; d7: number }; links: number; sharers: number;
     previews: { n: number; d7: number }; previewedLinks: number; visits: { n: number; d7: number }; signups: number;
@@ -107,3 +107,5 @@ export type AdminStats = {
 
 // Pro pricing shown on the sales page and the waitlist card (USD).
 export const PRO_PRICING = { monthly: 4.99, yearly: 29.99, founding: 19.99 };
+
+export type TickerHit = { ticker: string; name: string; kind: 'stock' | 'etf' | 'fund' | 'crypto' };

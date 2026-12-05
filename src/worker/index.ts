@@ -11,6 +11,7 @@ import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
 import { checkAlerts, createAlert, hasProAccess, listAlerts } from './alerts';
+import { searchTickers } from './search';
 import { decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage } from './share';
 
 type Vars = { userId: string };
@@ -379,16 +380,30 @@ app.post('/share/tap', async (c) => {
   return c.json({ ok: true });
 });
 
+// Ticker autocomplete (signed-in only, cached, lightly rate-limited per user).
+const searchHits = new Map<string, { n: number; at: number }>();
+app.get('/search/tickers', async (c) => {
+  const uid = c.get('userId'), now = Date.now();
+  const h = searchHits.get(uid);
+  if (h && now - h.at < 60_000) { if (++h.n > 60) return c.json({ error: 'Slow down a little.' }, 429); }
+  else searchHits.set(uid, { n: 1, at: now });
+  try { return c.json(await searchTickers(c.env, c.req.query('q') ?? '')); }
+  catch (e) { console.error(e); return c.json([], 200); }
+});
+
 // "Request a stock": one row per user per symbol.
 app.post('/requests/stock', async (c) => {
-  const b = await c.req.json<{ symbol?: string }>().catch(() => ({} as never));
+  const b = await c.req.json<{ symbol?: string; name?: string; kind?: string }>().catch(() => ({} as never));
   const symbol = String(b.symbol ?? '').trim().replace(/^\$/, '').replace(/\s+/g, ' ').toUpperCase().slice(0, 40);
   if (!symbol || !/^[A-Z0-9 .&'-]+$/.test(symbol)) return c.json({ error: 'Enter a ticker or name.' }, 400);
   const uid = c.get('userId');
   const n = (await c.env.DB.prepare("SELECT COUNT(*) n FROM stock_requests WHERE user_id = ? AND created_at > datetime('now','-1 day')").bind(uid).first<{ n: number }>())?.n ?? 0;
   if (n >= 20) return c.json({ error: 'That\'s plenty for today. Thanks!' }, 429);
   const dup = await c.env.DB.prepare('SELECT 1 FROM stock_requests WHERE user_id = ? AND symbol = ?').bind(uid, symbol).first();
-  if (!dup) await c.env.DB.prepare('INSERT INTO stock_requests (user_id, symbol) VALUES (?, ?)').bind(uid, symbol).run();
+  const name = typeof b.name === 'string' ? b.name.trim().slice(0, 80) || null : null;
+  const kind = ['stock', 'etf', 'fund', 'crypto'].includes(String(b.kind)) ? String(b.kind) : null;
+  if (!dup) await c.env.DB.prepare('INSERT INTO stock_requests (user_id, symbol, name, kind) VALUES (?, ?, ?, ?)').bind(uid, symbol, name, kind).run();
+  else if (name) await c.env.DB.prepare('UPDATE stock_requests SET name = COALESCE(name, ?), kind = COALESCE(kind, ?) WHERE user_id = ? AND symbol = ?').bind(name, kind, uid, symbol).run();
   return c.json({ ok: true });
 });
 

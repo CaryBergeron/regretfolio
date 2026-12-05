@@ -148,7 +148,7 @@ export function AdminPage() {
         <div>
           <h2 className="admin-h" style={{ marginTop: 0 }}>Requested stocks</h2>
           {data.stockRequests.length === 0 && <p className="muted">No requests yet.</p>}
-          {data.stockRequests.map((r) => <div className="row" key={r.symbol}><span className="grow">{r.symbol}</span><span className="muted">{when(r.last)}</span><b style={{ minWidth: 28, textAlign: 'right' }}>{r.n}</b></div>)}
+          {data.stockRequests.map((r) => <div className="row" key={r.symbol}><span className="grow"><b>{r.symbol}</b>{r.name && <span className="muted"> · {r.name}</span>}</span><span className="muted">{when(r.last)}</span><b style={{ minWidth: 28, textAlign: 'right' }}>{r.n}</b></div>)}
         </div>
         <div>
           <h2 className="admin-h" style={{ marginTop: 0 }}>Top categories</h2>
