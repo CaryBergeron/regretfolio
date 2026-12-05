@@ -86,6 +86,7 @@ export const REPEAT_UNIT: Record<Repeat, string> = { daily: '/day', weekdays: '/
 export type Alert = { id: string; regretId: string | null; label: string; thresholdCents: number; worthCents: number; firedAt: string | null };
 
 export type AdminStats = {
+  stockRequests: { symbol: string; n: number; last: string }[];
   shares: {
     taps: { n: number; d7: number }; links: number; sharers: number;
     previews: { n: number; d7: number }; previewedLinks: number; visits: { n: number; d7: number }; signups: number;

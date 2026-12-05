@@ -146,6 +146,11 @@ export function AdminPage() {
           {data.sources.map((s) => <div className="row" key={s.source}><span className="grow">{s.source}</span><b>{s.n}</b></div>)}
         </div>
         <div>
+          <h2 className="admin-h" style={{ marginTop: 0 }}>Requested stocks</h2>
+          {data.stockRequests.length === 0 && <p className="muted">No requests yet.</p>}
+          {data.stockRequests.map((r) => <div className="row" key={r.symbol}><span className="grow">{r.symbol}</span><span className="muted">{when(r.last)}</span><b style={{ minWidth: 28, textAlign: 'right' }}>{r.n}</b></div>)}
+        </div>
+        <div>
           <h2 className="admin-h" style={{ marginTop: 0 }}>Top categories</h2>
           {data.categories.length === 0 && <p className="muted">No regrets yet.</p>}
           {data.categories.map((c) => <div className="row" key={c.category}><span className="grow">{c.category}</span><span className="muted">{moneyShort(c.cents)}</span><b style={{ minWidth: 28, textAlign: 'right' }}>{c.n}</b></div>)}

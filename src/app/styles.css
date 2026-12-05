@@ -288,3 +288,10 @@ main.content { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding:
 /* Milestone alerts */
 .alert-form { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; align-items: end; }
 @media (max-width: 520px) { .alert-form { grid-template-columns: 1fr 1fr; } .alert-form .btn { grid-column: 1 / -1; } }
+
+/* Request a stock */
+.request-stock { font-size: 13px; color: var(--muted); }
+.request-stock .link-btn { font-size: 13px; padding: 0; }
+.request-stock.open { display: flex; gap: 8px; align-items: center; }
+.request-stock.open .input { flex: 1; min-width: 0; height: 40px; }
+.request-stock.open .btn { height: 40px; padding: 0 14px; }

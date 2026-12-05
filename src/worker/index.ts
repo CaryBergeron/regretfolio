@@ -379,6 +379,19 @@ app.post('/share/tap', async (c) => {
   return c.json({ ok: true });
 });
 
+// "Request a stock": one row per user per symbol.
+app.post('/requests/stock', async (c) => {
+  const b = await c.req.json<{ symbol?: string }>().catch(() => ({} as never));
+  const symbol = String(b.symbol ?? '').trim().replace(/^\$/, '').replace(/\s+/g, ' ').toUpperCase().slice(0, 40);
+  if (!symbol || !/^[A-Z0-9 .&'-]+$/.test(symbol)) return c.json({ error: 'Enter a ticker or name.' }, 400);
+  const uid = c.get('userId');
+  const n = (await c.env.DB.prepare("SELECT COUNT(*) n FROM stock_requests WHERE user_id = ? AND created_at > datetime('now','-1 day')").bind(uid).first<{ n: number }>())?.n ?? 0;
+  if (n >= 20) return c.json({ error: 'That\'s plenty for today. Thanks!' }, 429);
+  const dup = await c.env.DB.prepare('SELECT 1 FROM stock_requests WHERE user_id = ? AND symbol = ?').bind(uid, symbol).first();
+  if (!dup) await c.env.DB.prepare('INSERT INTO stock_requests (user_id, symbol) VALUES (?, ?)').bind(uid, symbol).run();
+  return c.json({ ok: true });
+});
+
 // ---------- Milestone alerts (Pro) ----------
 
 app.get('/alerts', async (c) => c.json(await listAlerts(c.env, c.get('userId'))));

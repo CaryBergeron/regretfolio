@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ASSETS, ASSET_GROUPS, CATEGORIES, PRO_REPEATS, REPEATS, REPEAT_SHORT, REPEAT_UNIT, type AssetId, type Mix, type Repeat } from '../../shared';
 import { api } from '../api';
 import { Hypothetical } from '../components/Disclaimer';
+import { RequestStock } from '../components/RequestStock';
 import { Chevron, Close, Trash } from '../components/Icons';
 import { rebalance } from '../mix';
 import { assetLabel, money, moneyShort, parseDollars, pct, pctText, shortDate, todayLocal } from '../format';
@@ -201,6 +202,7 @@ export function LogPage() {
           <button type="button" className="link-btn" onClick={() => setMore(true)}>Change</button>
         </div>
       )}
+      {!more && <RequestStock style={{ margin: '8px 20px 0' }} />}
 
       {more && (
         <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -253,6 +255,7 @@ export function LogPage() {
                 </div>
               );
             })}
+            <RequestStock style={{ marginTop: 6 }} />
             {total !== 100 && <div className="error" style={{ marginTop: 8 }}>Adds up to {total}%. Make it 100%.</div>}
             {!editId && (
               <label className="check" style={{ marginTop: 4 }}>
