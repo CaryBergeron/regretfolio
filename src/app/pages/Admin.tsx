@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PRO_PRICING, type AdminStats } from '../../shared';
 import { api, ApiError } from '../api';
 import { moneyShort } from '../format';
+import { SocialQueue } from '../components/SocialQueue';
 
 const LINKS = [
   { label: 'PostHog', href: 'https://us.posthog.com/project/789030' },
@@ -117,6 +118,8 @@ export function AdminPage() {
           <Stat label="MRR" value={moneyShort(Math.round(plans.pro * PRO_PRICING.monthly * 100))} sub={`At $${PRO_PRICING.monthly}/mo`} />
         </div>
       </section>
+
+      <SocialQueue />
 
       <WaitlistCard data={data} onChange={load} />
 

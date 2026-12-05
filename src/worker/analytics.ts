@@ -12,6 +12,7 @@ const ALLOWED: Record<string, string[]> = {
   dashboard_viewed: ['regret_count_bucket', 'plan'],
   share_card_created: ['card_type'],
   share_card_shared: ['channel'],
+  share_card_feature_opt_in: [],
   referral_link_opened: ['ref_code', 'is_logged_in'],
   upgrade_viewed: ['trigger'],
   checkout_started: ['plan_interval', 'has_coupon'],
@@ -26,7 +27,7 @@ const ALLOWED: Record<string, string[]> = {
 
 // Events the browser may send through /api/track. Everything else is server-only.
 export const CLIENT_EVENTS = new Set([
-  'landing_viewed', 'signup_started', 'dashboard_viewed', 'share_card_created', 'share_card_shared', 'upgrade_viewed', 'pwa_installed'
+  'landing_viewed', 'signup_started', 'dashboard_viewed', 'share_card_created', 'share_card_shared', 'share_card_feature_opt_in', 'upgrade_viewed', 'pwa_installed'
 ]);
 
 export const countBucket = (n: number) => (n <= 1 ? '1' : n <= 5 ? '2-5' : '6+');

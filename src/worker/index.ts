@@ -11,7 +11,8 @@ import { isDev, type Env } from './env';
 import { dashboard, expand, listRegrets, priceLookup, RANGES } from './portfolio';
 import { closeOnOrBefore, ensureCoverage, refreshAll } from './prices';
 import { checkAlerts, createAlert, hasProAccess, listAlerts } from './alerts';
-import { decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage } from './share';
+import { decodeImage, decodePng, newShareId, SHARE_CHANNELS, SHARE_ID, sharePage } from './share';
+import { adminQueue, myFeatured, publishItem, reviewItem, runSchedule, saveSettings, submitFeatured, withdrawFeatured } from './social';
 
 type Vars = { userId: string };
 const app = new Hono<{ Bindings: Env; Variables: Vars }>().basePath('/api');
@@ -89,6 +90,17 @@ app.get('/share/:id/:kind', async (c) => {
   if (!row) return c.json({ error: 'Not found' }, 404);
   const bytes = row.png instanceof ArrayBuffer ? new Uint8Array(row.png) : new Uint8Array(row.png);
   return new Response(bytes, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' } });
+});
+
+// Public JPEG of an approved featured receipt (Meta fetches it by URL when posting).
+app.get('/featured/:id/card.jpg', async (c) => {
+  const id = c.req.param('id');
+  if (!SHARE_ID.test(id)) return c.json({ error: 'Not found' }, 404);
+  const row = await c.env.DB.prepare("SELECT card_jpg FROM featured_posts WHERE share_id = ? AND status IN ('approved','posting','posted','failed')")
+    .bind(id).first<{ card_jpg: ArrayBuffer | number[] }>();
+  if (!row) return c.json({ error: 'Not found' }, 404);
+  const bytes = row.card_jpg instanceof ArrayBuffer ? new Uint8Array(row.card_jpg) : new Uint8Array(row.card_jpg);
+  return new Response(bytes, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' } });
 });
 
 // Everything below needs a signed-in user.
@@ -411,6 +423,46 @@ app.delete('/alerts/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- Featured receipts (opt-in, posted on RegretFolio's own social accounts) ----------
+
+app.get('/featured/mine', async (c) => c.json({ featured: await myFeatured(c.env, c.get('userId')) }));
+
+app.post('/share/:id/feature', async (c) => {
+  const id = c.req.param('id');
+  if (!SHARE_ID.test(id)) return c.json({ error: 'Not found' }, 404);
+  const b = await c.req.json<{ jpg?: string }>().catch(() => ({} as never));
+  const jpg = decodeImage(b.jpg, 'jpeg');
+  if (!jpg) return c.json({ error: 'Bad image.' }, 400);
+  const r = await submitFeatured(c.env, c.get('userId'), id, jpg);
+  return 'error' in r ? c.json(r, 400) : c.json(r);
+});
+
+app.delete('/featured/mine', async (c) => c.json(await withdrawFeatured(c.env, c.get('userId'))));
+
+app.get('/admin/social', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  c.header('Cache-Control', 'no-store');
+  return c.json(await adminQueue(c.env));
+});
+
+app.post('/admin/social/settings', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  return c.json(await saveSettings(c.env, await c.req.json().catch(() => ({}))));
+});
+
+app.post('/admin/social/:id', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const r = await reviewItem(c.env, Number(c.req.param('id')), await c.req.json().catch(() => ({})));
+  return 'error' in r ? c.json(r, 400) : c.json(r);
+});
+
+// Owner pressed "Post now": posts this one item right away, ignoring the schedule.
+app.post('/admin/social/:id/post', async (c) => {
+  if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
+  const r = await publishItem(c.env, Number(c.req.param('id')));
+  return c.json(r, r.error ? 400 : 200);
+});
+
 // Owner: run the milestone check now instead of waiting for the daily cron.
 app.post('/admin/alerts/run', async (c) => {
   if (!(await requireAdmin(c))) return c.json({ error: 'Not found' }, 404);
@@ -426,13 +478,17 @@ app.delete('/regrets/:id', async (c) => {
 
 app.onError((err, c) => { console.error(err); return c.json({ error: 'Something went wrong.' }, 500); });
 
+const HOURLY = '0 * * * *';
+
 export default {
   fetch(req, env, ctx) {
     const m = new URL(req.url).pathname.match(/^\/r\/([^/]+)\/?$/);
     if (m && req.method === 'GET') return sharePage(req, env, m[1], ctx);
     return app.fetch(req, env, ctx);
   },
-  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    // Hourly: post the next approved featured receipt if this is a posting hour.
+    if (event.cron === HOURLY) { ctx.waitUntil(runSchedule(env).then((r) => console.log('social', JSON.stringify(r))).catch(console.error)); return; }
     // Refresh prices first, then check milestone alerts against the new closes.
     ctx.waitUntil(refreshAll(env).catch(console.error).then(() => checkAlerts(env)).catch(console.error));
     // Clean up expired login tokens and sessions.

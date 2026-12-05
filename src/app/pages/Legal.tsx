@@ -93,6 +93,7 @@ function Terms() {
           <li>You own the entries and text you put into RegretFolio ("Your Content").</li>
           <li>You give us a limited license to store, process, and display Your Content to run the Service, including generating share cards you request.</li>
           <li>When you share a card publicly, you are responsible for what it shows. Do not post other people's private information.</li>
+          <li>If you opt in to featuring a receipt, you give us a non-exclusive, royalty-free license to post that receipt image, with captions we write, on RegretFolio's social media accounts and to keep those posts up until you ask us to remove them.</li>
           <li>You may not use the Service to upload anything unlawful, harassing, infringing, or harmful.</li>
         </ul>
       </S>
@@ -189,6 +190,7 @@ function Privacy() {
 
       <S title="3. Share cards">
         <p>Share cards are images you choose to create and post. A card shows only what is on it, such as an item, an amount, an asset, and a hypothetical value, plus your referral link. Once you share a card, anyone with the link or image can see it, and we cannot pull back copies others have saved. We do not put your email or full name on cards unless you add them.</p>
+        <p><b>Featured receipts.</b> If you check "Feature my receipt anonymously," you allow us to post that receipt image on RegretFolio's own social media accounts (such as Facebook, Instagram, and X) with a caption we write. Featured posts show only what is on the card. We never include your name, email, or notes, and we review every receipt before it posts. Posting sends the image and caption to those platforms, which handle it under their own policies. You can uncheck the box anytime before your receipt posts. After it posts, email us and we will delete our post, but we cannot recall copies others have saved or shared.</p>
       </S>
 
       <S title="4. Who we share it with">
